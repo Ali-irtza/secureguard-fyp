@@ -37,3 +37,11 @@ Public repositories use GitHub's anonymous API when no App installation exists; 
 The hosted scanner uses Flawfinder and Cppcheck. AI review, automatic code repairs, scheduled/on-push scanning, personal API-key issuance and email notifications are not configured. The app must not simulate these operations. Static findings require human review and do not establish that a file is secure.
 
 The progress panel can be hidden while a server request finishes. That does not cancel server-side analysis. Saved report artifacts expire after five days. Free-plan quotas, cold starts, rate limits and platform availability still apply; no paid upgrades, cards or domains were added.
+
+## Final live verification
+
+Both Vercel production deployments are ready at code commit `7977c30ab95b522979ffaa5644fc0657a01d87fa`. The final GitHub CI run passed. The live browser successfully downloaded the generated PDF and CSV reports for the Unicode-named project. Team creation produced an actual admin membership, and the team appeared in Settings.
+
+At the user's request, the verification data was retained: one project, one team, one completed scan and three report records, plus the test source file. Deletion was cancelled. Project storage cleanup is covered by regression tests; the retained live project was not deleted.
+
+The final Supabase security advisor reports one warning: leaked-password protection is disabled. Supabase documents that feature as Pro-plan-and-above only. It remains disabled to preserve the user's zero-cost requirement; no plan upgrade was made. Public-table RLS and private storage remain in place.
