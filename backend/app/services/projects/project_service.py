@@ -196,9 +196,25 @@ def update_project(
     return ProjectResponse(**result.data[0])
 
 
+def _delete_project_artifacts(project_ids: list[str], supabase: Client) -> None:
+    """Remove private objects and linked reports before cascading project rows."""
+    sources = supabase.table("project_files").select("storage_path").in_("project_id", project_ids).execute().data or []
+    scans = supabase.table("scans").select("id,report_storage_path").in_("project_id", project_ids).execute().data or []
+    scan_ids = [scan["id"] for scan in scans]
+    reports = (supabase.table("reports").select("file_path").in_("scan_id", scan_ids).execute().data or []) if scan_ids else []
+    source_paths = sorted({row["storage_path"] for row in sources if row.get("storage_path")})
+    report_paths = sorted({row["file_path"] for row in reports if row.get("file_path")} | {row["report_storage_path"] for row in scans if row.get("report_storage_path")})
+    for bucket, paths in [("project-files", source_paths), ("scan-reports", report_paths)]:
+        for offset in range(0, len(paths), 100):
+            supabase.storage.from_(bucket).remove(paths[offset:offset + 100])
+    if scan_ids:
+        supabase.table("reports").delete().in_("scan_id", scan_ids).execute()
+
+
 def delete_project(project_id: str, user_id: str, supabase: Client) -> None:
     """Calls require_owner, deletes row."""
     require_owner(project_id, user_id, supabase)
+    _delete_project_artifacts([project_id], supabase)
     supabase.table("projects").delete().eq("id", project_id).execute()
 
 
@@ -222,5 +238,6 @@ def bulk_delete_projects(ids: List[str], user_id: str, supabase: Client) -> Bulk
             detail="No owned projects found in the provided IDs",
         )
 
+    _delete_project_artifacts(owned_ids, supabase)
     supabase.table("projects").delete().in_("id", owned_ids).execute()
     return BulkDeleteResponse(deleted=len(owned_ids))

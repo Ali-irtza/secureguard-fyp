@@ -1,6 +1,6 @@
 # SecureGuard Pro — Backend
 
-FastAPI backend for SecureGuard Pro, an AI-powered security code scanner.
+FastAPI backend for SecureGuard Pro. The hosted deployment runs Flawfinder and Cppcheck static analysis; AI review is optional and disabled by default.
 
 ## Tech Stack
 
@@ -44,7 +44,7 @@ backend/
 │       │   ├── member_service.py
 │       │   └── github_service.py   # GitHub App JWT, installation tokens, branch sync
 │       ├── scans/
-│       │   └── scanner_service.py  # Hybrid code fetch + dummy scanner (ML plug-in point)
+│       │   └── scanner_service.py  # Source retrieval + static scanner aggregation
 │       └── project_files/
 │           └── file_service.py     # Upload, GitHub import, Supabase Storage
 ├── scripts/

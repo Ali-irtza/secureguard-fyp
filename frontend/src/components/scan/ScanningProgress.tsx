@@ -57,7 +57,7 @@ export const ScanningProgress = ({ currentPhase, stats, isComplete }: ScanningPr
     },
     {
       id: "analyze",
-      label: "Secure Fix Draft",
+      label: "Finding Summary",
       icon: <Shield className="h-3.5 w-3.5" />,
       status: currentPhase > 3 ? "completed" : currentPhase === 3 ? "active" : "pending",
     },
@@ -90,7 +90,7 @@ export const ScanningProgress = ({ currentPhase, stats, isComplete }: ScanningPr
             Lines
           </div>
           <p className="mt-1 font-mono text-sm font-semibold text-cyan-50">
-            {stats.linesScanned}<span className="text-cyan-200/50">/{stats.totalLines}</span>
+            {Math.min(stats.linesScanned, stats.totalLines)}<span className="text-cyan-200/50">/{stats.totalLines}</span>
           </p>
         </div>
         <div className="rounded-lg border border-violet-500/25 bg-violet-500/10 px-2 py-2 shadow-inner shadow-violet-950/20">

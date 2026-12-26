@@ -403,5 +403,5 @@ export async function downloadReport(report: ReportItem): Promise<void> {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
