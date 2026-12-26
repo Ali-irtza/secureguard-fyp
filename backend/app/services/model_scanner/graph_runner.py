@@ -841,12 +841,13 @@ def iter_analysis_events(file_name: str, source_code: str):
 
         corrected_chunks: list[str] = []
         for chunk_output, chunk in zip(chunk_outputs, chunks):
-            yield {
-                "event": "correction_started",
-                "file_path": file_name,
-                "chunk_index": chunk["index"],
-                "message": f"Generating corrected code for chunk {chunk['index']}",
-            }
+            if settings.scanner_ai_enabled and not state.get("warnings"):
+                yield {
+                    "event": "correction_started",
+                    "file_path": file_name,
+                    "chunk_index": chunk["index"],
+                    "message": f"Generating corrected code for chunk {chunk['index']}",
+                }
             chunk_vulns = chunk_output["vulnerabilities"]
             corrected_chunk = "None"
             if chunk_vulns and settings.scanner_ai_enabled and not state.get("warnings"):

@@ -1093,7 +1093,7 @@ const ProjectDetail = () => {
               </div>
             </div>
             <Button
-              onClick={() => navigate(`/new-scan?project=${encodeURIComponent(project.name)}`)}
+              onClick={() => navigate(`/new-scan?projectId=${encodeURIComponent(project.id)}`)}
               className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-glow-primary flex-shrink-0"
             >
               <Shield className="w-4 h-4 mr-2" />Run Scan

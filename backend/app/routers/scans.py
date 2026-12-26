@@ -7,6 +7,7 @@ import time
 import zipfile
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
+from urllib.parse import quote
 from supabase import Client
 
 from app.dependencies import get_supabase, get_current_user
@@ -382,7 +383,7 @@ async def download_report(
     return Response(
         content=content,
         media_type=media_type,
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+        headers={"Content-Disposition": f"attachment; filename=\"secureguard-report-{report_id}.{extension}\"; filename*=UTF-8''{quote(safe_name, safe='')}"},
     )
 
 

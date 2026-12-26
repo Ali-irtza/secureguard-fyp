@@ -1,3 +1,4 @@
+import { useWorkspaceData } from "@/hooks/use-workspace-data";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileText, Calendar, Download, Trash2, Plus, FileBarChart, CheckCircle2, Users, Loader2, RefreshCw } from "lucide-react";
@@ -25,6 +26,8 @@ const isThisMonth = (value?: string | null) => {
 
 const Reports = () => {
   const navigate = useNavigate();
+  const { projects } = useWorkspaceData();
+  const teamProjectIds = useMemo(() => new Set((projects.data ?? []).filter(project => project.type === "team").map(project => project.id)), [projects.data]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [reportTypeFilter, setReportTypeFilter] = useState<"all" | "personal" | "team">("all");
   const [reports, setReports] = useState<ReportItem[]>([]);
@@ -47,18 +50,18 @@ const Reports = () => {
   }, []);
 
   const filteredReports = useMemo(() => {
-    if (reportTypeFilter === "team") return [];
-    return reports;
-  }, [reports, reportTypeFilter]);
+    if (reportTypeFilter === "all") return reports;
+    return reports.filter(report => teamProjectIds.has(report.scans?.project_id ?? "") === (reportTypeFilter === "team"));
+  }, [reports, reportTypeFilter, teamProjectIds]);
 
   const stats = useMemo(() => {
     return [
       { label: "Total Reports", value: String(filteredReports.length), icon: FileText },
       { label: "This Month", value: String(filteredReports.filter((r) => isThisMonth(r.created_at)).length), icon: Calendar },
-      { label: "Team Reports", value: "0", icon: Users },
+      { label: "Team Reports", value: String(filteredReports.filter(report => teamProjectIds.has(report.scans?.project_id ?? "")).length), icon: Users },
       { label: "Stored Files", value: String(filteredReports.filter((r) => r.file_path).length), icon: FileBarChart },
     ];
-  }, [filteredReports]);
+  }, [filteredReports, teamProjectIds]);
 
   const handleDownload = async (report: ReportItem) => {
     setBusyReportId(report.id);

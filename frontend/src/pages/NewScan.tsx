@@ -306,8 +306,9 @@ const NewScan = () => {
 
   useEffect(() => {
     const rescanProjectId = searchParams.get("projectId");
-    if (!rescanProjectId || projects.length === 0 || selectedProjectId) return;
-    const project = projects.find((item) => item.id === rescanProjectId);
+    const projectLabel = searchParams.get("project");
+    if ((!rescanProjectId && !projectLabel) || projects.length === 0 || selectedProjectId) return;
+    const project = projects.find((item) => rescanProjectId ? item.id === rescanProjectId : item.name === projectLabel);
     if (!project) return;
     setScanMode(project.type === "team" ? "team" : "personal");
     setSelectedProjectId(project.id);
@@ -598,7 +599,7 @@ const NewScan = () => {
               : chunk
           ),
         } : prev);
-        addLog(`Corrected code streamed for ${event.file_path}: chunk ${event.chunk_index}`, "success");
+        addLog(event.corrected_code && event.corrected_code !== "None" ? `Correction draft available for ${event.file_path}: chunk ${event.chunk_index}` : `No automatic correction for ${event.file_path}: chunk ${event.chunk_index}`, "info");
         break;
       case "scan_result":
         {
@@ -676,7 +677,7 @@ const NewScan = () => {
   const handleStopScan = () => {
     scanAbortRef.current = true;
     setIsScanning(false);
-    addLog("Scan cancelled by user", "warning");
+    addLog("Progress hidden. A running server request may still finish and appear in Scan History.", "warning");
   };
 
   const handleStartScan = async () => {
@@ -1537,7 +1538,7 @@ const NewScan = () => {
                 )}
               </Button>
               {isScanning && (
-                <Button variant="destructive" size="sm" className="h-8" onClick={handleStopScan}>
+                <Button variant="destructive" size="sm" className="h-8" aria-label="Hide progress" title="Hide progress; server analysis may continue" onClick={handleStopScan}>
                   <StopCircle className="h-4 w-4" />
                 </Button>
               )}
@@ -1580,7 +1581,7 @@ const NewScan = () => {
                     onClick={handleStopScan}
                   >
                     <StopCircle className="h-4 w-4 mr-2" />
-                    Stop
+                    Hide Progress
                   </Button>
                 )}
               </div>
@@ -1650,7 +1651,7 @@ const NewScan = () => {
                             {getChunkReportTitle(streamingChunks.length ? streamingChunks : scanResult.chunk_outputs ?? [])}
                           </h2>
                           <p className="text-sm text-muted-foreground mt-1">
-                            Expand a chunk to review its code, vulnerabilities, and corrected code.
+                            Expand a chunk to review its code and vulnerability evidence.
                           </p>
                         </div>
                         <Accordion type="multiple" className="divide-y divide-border/40">
@@ -1862,12 +1863,12 @@ const NewScan = () => {
                       <div className="p-4 border-b border-border/50">
                         <div className="flex items-center gap-2">
                           <Sparkles className="h-4 w-4 text-primary" />
-                          <h2 className="text-base font-semibold text-foreground">Thinking</h2>
+                          <h2 className="text-base font-semibold text-foreground">Scan Activity</h2>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">Live node stream and model progress.</p>
+                        <p className="text-xs text-muted-foreground mt-1">Analysis events and scan progress.</p>
                       </div>
                       <div className="max-h-[calc(100vh-12rem)] overflow-y-auto p-4">
-                        {renderThinkingStream("No thinking events were recorded.")}
+                        {renderThinkingStream("No analysis events were recorded.")}
                       </div>
                     </Card>
                   </div>
@@ -1890,7 +1891,7 @@ const NewScan = () => {
                       <div className="p-4 border-b border-border/50">
                         <div className="flex items-center gap-2">
                           <Boxes className="h-4 w-4 text-primary" />
-                          <h2 className="text-base font-semibold text-foreground">Thinking</h2>
+                          <h2 className="text-base font-semibold text-foreground">Scan Activity</h2>
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">Processing semantic chunks one at a time.</p>
                       </div>

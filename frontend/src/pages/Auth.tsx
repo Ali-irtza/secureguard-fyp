@@ -43,6 +43,8 @@ const Auth = () => {
             </p>
           </div>
 
+          <p className="text-sm text-muted-foreground">Use GitHub for the hosted demo. Public email signup and password recovery need email delivery configuration.</p>
+
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2 bg-background/50">
