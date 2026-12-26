@@ -1,0 +1,26 @@
+# SecureGuard hosted setup
+
+The new Supabase project is `aptyguhlsbmghspxlpfp` (SecureGuard), Mumbai, in `ali-irtza's projects`. The organization is on Free. The previous Insure Connect project was not changed. No old account data has been migrated.
+
+The fresh project was bootstrapped from the existing SQL migrations followed by `20261226201920_secureguard_fresh_project_access.sql`. The final migration aligns language values with the API, replaces recursive access policies, keeps trigger-only elevated code in a private schema and removes browser access to GitHub OAuth credentials. Public tables have RLS. Source and report storage buckets are private.
+
+Verification completed: schema applied; security advisor returned no findings; synthetic user/profile creation and owner-versus-other-user access checks passed inside a rolled-back transaction. The test users and records were not retained.
+
+## Deployment
+
+Two Vercel Hobby projects are prepared:
+
+- `secureguard-api`: backend root; `Dockerfile.vercel` selects Container Runtime (beta on all plans), required for local C/C++ analysis tools. Set `PORT=8000`.
+- `secureguard`: frontend root, Vite, with SPA routing.
+
+Deployment source must include the current `dev` integration changes. Do not deploy the old frontend-only `main` as the working app.
+
+Backend environment: `SUPABASE_URL`, legacy `SUPABASE_ANON_KEY` for compatibility with supabase-py 2.10, server-only `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`, `APP_ENV=production`, `SCANNER_AI_ENABLED=false`. Never expose the service-role key to the browser or commit it.
+
+Frontend environment: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`. These are public browser settings.
+
+In Supabase Authentication URL Configuration, set the Site URL to the actual frontend production origin and allow that origin's `/auth/callback` and `/reset-password` routes. Keep email confirmation enabled. OAuth login buttons require separately configured provider credentials; email/password login does not require GitHub or Google OAuth setup.
+
+## Remaining hosted checks
+
+The backend server key, hosted Auth redirects and live login/upload/report checks must be verified before reporting that the complete deployed application works. The local scanner tests and database RLS tests do not establish hosted authentication or persistence.
