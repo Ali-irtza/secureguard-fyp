@@ -175,103 +175,15 @@ async def run_vulnerability_scanner(files_dict: Dict[str, str]) -> dict:
     """
     Runs the trained model scanner for every C/C++ file and aggregates results.
     """
-    all_vulnerabilities = []
-    files_scanned = []
-    total_chunks = 0
-
+    file_results = []
     for file_path, source_code in files_dict.items():
-        if not source_code.strip():
-            continue
-
         try:
-            result = run_analysis(file_path, source_code)
-
-            # Tag each vulnerability with which file it came from
-            for vuln in result["vulnerabilities"]:
-                vuln["file_path"] = file_path
-
-            all_vulnerabilities.extend(result["vulnerabilities"])
-            chunks_scanned = _safe_chunk_count(result, source_code)
-            total_chunks += chunks_scanned
-            files_scanned.append({
-                "file_path": file_path,
-                "chunks_scanned": chunks_scanned,
-                "vulnerabilities_found": len(result["vulnerabilities"]),
-                "risk_level": "Vulnerable" if result["vulnerabilities"] else "Safe",
-                "language": result.get("language", ""),
-                "static_findings": result.get("static_findings", ""),
-            })
-
+            file_results.append((file_path, await asyncio.to_thread(run_analysis, file_path, source_code)))
         except SyntaxValidationError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=str(exc),
-            ) from exc
-        except TimeoutError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=f"Model scan failed for {file_path}: Request timeout exceeded. Please try again.",
-            ) from exc
+            raise HTTPException(422, str(exc)) from exc
         except Exception as exc:
-            print(f"[scanner_service] Failed to scan {file_path}: {exc}")
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Model scan failed for {file_path}. Please try again.",
-            ) from exc
-
-    # Calculate overall risk score across all files
-    severity_points = {"Critical": 10, "High": 7, "Medium": 4, "Low": 1}
-    total_score = sum(
-        severity_points.get(v.get("severity", ""), 0)
-        for v in all_vulnerabilities
-    )
-
-    if total_score == 0:
-        overall_risk = "Safe"
-    elif total_score < 10:
-        overall_risk = "Low Risk"
-    elif total_score < 30:
-        overall_risk = "Medium Risk"
-    elif total_score < 60:
-        overall_risk = "High Risk"
-    else:
-        overall_risk = "Critical Risk"
-
-    return {
-        "status": "success",
-        "total_vulnerabilities": len(all_vulnerabilities),
-        "overall_risk_level": overall_risk,
-        "overall_risk_score": total_score,
-        "files_analyzed": len(files_scanned),
-        "total_chunks_scanned": total_chunks,
-        "files_summary": [
-            {
-                "file_path": item["file_path"],
-                "chunks_scanned": item["chunks_scanned"],
-                "vulnerabilities_found": item["vulnerabilities_found"],
-                "risk_level": item["risk_level"],
-            }
-            for item in files_scanned
-        ],
-        "vulnerabilities": all_vulnerabilities,
-        "corrected_code": "None",
-        "files": [
-            {
-                "filename": item["file_path"],
-                "language": item.get("language", ""),
-                "corrected_code": "None",
-                "static_findings": item.get("static_findings", ""),
-                "corrected_code_is_clean": False,
-                "chunk_outputs": item.get("chunk_outputs", []),
-            }
-            for item in files_scanned
-        ],
-        "chunk_outputs": [
-            {**chunk, "file_path": item["file_path"]}
-            for item in files_scanned
-            for chunk in item.get("chunk_outputs", [])
-        ],
-    }
+            raise HTTPException(503, "Scanner could not complete analysis. Check analysis-tool availability.") from exc
+    return build_scan_response_from_file_results(file_results)
 
 
 def build_scan_response_from_file_results(file_results: list[tuple[str, dict]]) -> dict:
@@ -290,7 +202,7 @@ def build_scan_response_from_file_results(file_results: list[tuple[str, dict]]) 
             "file_path": file_path,
             "chunks_scanned": chunks_scanned,
             "vulnerabilities_found": len(result["vulnerabilities"]),
-            "risk_level": "Vulnerable" if result["vulnerabilities"] else "Safe",
+            "risk_level": "Vulnerable" if result["vulnerabilities"] else "No issues detected",
             "language": result.get("language", ""),
             "static_findings": result.get("static_findings", ""),
             "chunk_outputs": chunk_outputs,
@@ -299,7 +211,7 @@ def build_scan_response_from_file_results(file_results: list[tuple[str, dict]]) 
     severity_points = {"Critical": 10, "High": 7, "Medium": 4, "Low": 1}
     total_score = sum(severity_points.get(v.get("severity", ""), 0) for v in all_vulnerabilities)
     if total_score == 0:
-        overall_risk = "Safe"
+        overall_risk = "No issues detected"
     elif total_score < 10:
         overall_risk = "Low Risk"
     elif total_score < 30:
@@ -310,6 +222,8 @@ def build_scan_response_from_file_results(file_results: list[tuple[str, dict]]) 
         overall_risk = "Critical Risk"
 
     return {
+        "analysis_mode": "static_and_ai" if file_results and all(r.get("analysis_mode") == "static_and_ai" for _, r in file_results) else "static",
+        "warnings": list(dict.fromkeys(w for _, r in file_results for w in r.get("warnings", []))),
         "status": "success",
         "total_vulnerabilities": len(all_vulnerabilities),
         "overall_risk_level": overall_risk,
@@ -370,14 +284,14 @@ def iter_vulnerability_scanner_events(files_dict: Dict[str, str]):
             yield {
                 "event": "error",
                 "status_code": status.HTTP_504_GATEWAY_TIMEOUT,
-                "message": f"Model scan failed for {file_path}: Request timeout exceeded. Please try again.",
+                "message": f"Analysis could not complete for {file_path}: Request timeout exceeded. Please try again.",
             }
             return
         except Exception:
             yield {
                 "event": "error",
                 "status_code": status.HTTP_502_BAD_GATEWAY,
-                "message": f"Model scan failed for {file_path}. Please try again.",
+                "message": f"Analysis could not complete for {file_path}. Please try again.",
             }
             return
 

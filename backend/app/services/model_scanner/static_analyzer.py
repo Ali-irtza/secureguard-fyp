@@ -1,4 +1,5 @@
 import re
+from html import unescape
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -36,9 +37,11 @@ def run_flawfinder(file_path: str) -> str:
             text=True,
             timeout=30,
         )
+        if result.returncode != 0:
+            raise RuntimeError("Flawfinder failed to analyze this file.")
         return result.stdout
-    except Exception:
-        return ""
+    except Exception as exc:
+        raise RuntimeError("Flawfinder unavailable or failed; analysis is incomplete.") from exc
 
 
 def parse_flawfinder_output(output: str) -> list[dict]:
@@ -46,7 +49,7 @@ def parse_flawfinder_output(output: str) -> list[dict]:
         return []
 
     pattern = re.compile(
-        r"<li>([^:]+):(\d+):(\d+):\s*<b>\s*\[\s*(\d+)\s*\]</b>\s*"
+        r"<li>([^:]+):(\d+):(\d+):\s*<b>\s*\[\s*(\d+)\s*\]\s*</b>\s*"
         r"\(([^)]+)\)\s*<i>(.*?)</i>.*?<pre>\s*(.*?)\s*</pre>",
         re.DOTALL,
     )
@@ -57,10 +60,10 @@ def parse_flawfinder_output(output: str) -> list[dict]:
             line = int(match[1])
             column = int(match[2])
             severity_num = int(match[3])
-            message = re.sub(r"<[^>]+>", "", match[5])
+            message = unescape(re.sub(r"<[^>]+>", "", match[5]))
             message = re.sub(r"https?://[^\s]+", "", message)
             message = " ".join(message.split())
-            evidence_code = match[6].strip()
+            evidence_code = unescape(match[6].strip())
             cwes = " ".join(f"CWE-{cwe}" for cwe in re.findall(r"CWE-(\d+)", message))
             findings.append(
                 {
@@ -73,6 +76,8 @@ def parse_flawfinder_output(output: str) -> list[dict]:
             )
         except Exception:
             continue
+    if "<li>" in output and not findings:
+        raise RuntimeError("Unrecognized Flawfinder output; analysis is incomplete.")
     return findings
 
 
@@ -84,18 +89,20 @@ def run_cppcheck(file_path: str) -> str:
             text=True,
             timeout=30,
         )
+        if result.returncode != 0:
+            raise RuntimeError("Cppcheck failed to analyze this file.")
         return result.stderr
-    except Exception:
-        return ""
+    except Exception as exc:
+        raise RuntimeError("Cppcheck unavailable or failed; analysis is incomplete.") from exc
 
 
 def parse_cppcheck_output(xml_output: str) -> list[dict]:
     if not xml_output or "<?xml" not in xml_output:
-        return []
+        raise RuntimeError("Cppcheck returned no analysis output.")
     try:
         root = ET.fromstring(xml_output)
-    except Exception:
-        return []
+    except Exception as exc:
+        raise RuntimeError("Invalid Cppcheck analysis output.") from exc
 
     findings = []
     for error in root.findall(".//error"):
@@ -122,7 +129,7 @@ def parse_cppcheck_output(xml_output: str) -> list[dict]:
 
 def analyze_file(file_path: str) -> str:
     if not Path(file_path).exists():
-        return "findings: Code is safe"
+        raise FileNotFoundError(file_path)
 
     language = detect_language(file_path)
     all_findings = [
@@ -131,7 +138,7 @@ def analyze_file(file_path: str) -> str:
     ]
 
     if not all_findings:
-        return "findings: Code is safe"
+        return "findings: No issues detected by configured static tools"
 
     lines = []
     for i, finding in enumerate(all_findings, start=1):

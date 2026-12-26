@@ -33,6 +33,7 @@ class AnalyzerState(TypedDict, total=False):
     code_retry_count: int
     model_response: str
     error: str
+    warnings: list[str]
 
 
 MODEL_NAME = getattr(settings, "security_model_name", "quen_fine_tuned")
@@ -158,6 +159,8 @@ def build_chunks(file_path: Path, file_name: str, source_code: str) -> list[dict
     source_line_count = int(chunk_result.get("source_line_count") or max(1, len(source_code.splitlines())))
     chunker_version = str(chunk_result.get("chunker_version") or CHUNKER_VERSION)
     for chunk in chunks:
+        if chunk.get("name") == file_path.name:
+            chunk["name"] = file_name
         chunk["source_line_count"] = source_line_count
         chunk["chunker_version"] = chunker_version
         content = str(chunk.get("content") or "")
@@ -527,15 +530,19 @@ You review one C/C++ source chunk for security vulnerabilities.
   ]
 }}
 """
+    if not settings.scanner_ai_enabled:
+        return static_vulnerabilities, "Static analysis completed; AI review disabled."
     response, error = call_model(
         system_prompt,
         f"Review chunk {chunk['index']} of {total_chunks}: lines {chunk['start_line']}-{chunk['end_line']}.\n\n```{state['language'].lower()}\n{chunk['content']}\n```",
     )
     if error:
-        if "timeout" in error.lower():
-            raise TimeoutError(error)
-        raise RuntimeError(error)
+        state.setdefault("warnings", []).append("AI review unavailable; results contain static findings only.")
+        return static_vulnerabilities, "AI review unavailable; static analysis completed."
     parsed = extract_json_object(response)
+    if not isinstance(parsed.get("vulnerabilities"), list):
+        state.setdefault("warnings", []).append("AI returned an invalid result; static findings retained.")
+        return static_vulnerabilities, "AI result invalid; static analysis completed."
     model_vulnerabilities = normalize_chunk_vulnerabilities(parsed.get("vulnerabilities", []), state, chunk)
     return merge_unique_vulnerabilities(static_vulnerabilities, model_vulnerabilities), f"Reviewed lines {chunk['start_line']}-{chunk['end_line']}"
 
@@ -681,7 +688,7 @@ def analyze_corrected_code_node(state: AnalyzerState) -> AnalyzerState:
         candidate = handle.name
     findings = analyze_file(candidate)
     Path(candidate).unlink(missing_ok=True)
-    return {**state, "corrected_code_findings": findings, "corrected_code_is_clean": findings.strip() == "findings: Code is safe"}
+    return {**state, "corrected_code_findings": findings, "corrected_code_is_clean": findings.strip() == "findings: No issues detected by configured static tools"}
 
 
 def should_retry_code(state: AnalyzerState) -> str:
@@ -738,96 +745,14 @@ def build_graph():
 
 
 def run_analysis(file_name: str, source_code: str) -> dict:
-    source_code = deduplicate_repeated_source(normalize_source_newlines(source_code))
-    suffix = Path(file_name).suffix or ".c"
-    with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8") as handle:
-        handle.write(source_code)
-        file_path = handle.name
-    try:
-        original_code = Path(file_path).read_text(encoding="utf-8", errors="replace")
-        language = detect_language(file_path)
-        syntax_ok, _syntax_command, syntax_output = syntax_check(Path(file_path), language)
-        if not syntax_ok:
-            raise SyntaxValidationError("We cannot run the security analysis because you have a syntax error in your code.")
-
-        static_findings = analyze_file(file_path)
-        chunks = build_chunks(Path(file_path), file_name, original_code)
-        cache_path = cache_chunks(file_name, chunks)
-        state: AnalyzerState = {
-            "file_path": file_path,
-            "file_name": file_name,
-            "original_code": original_code,
-            "static_findings": static_findings,
-            "language": language,
-        }
-
-        vulnerabilities: list[dict] = []
-        chunk_outputs: list[dict] = []
-        seen = set()
-        for chunk in chunks:
-            chunk_vulns, summary = analyze_chunk_with_model(state, chunk, len(chunks))
-            unique_chunk_vulns = []
-            for vuln in chunk_vulns:
-                key = vulnerability_key(vuln)
-                if key in seen:
-                    continue
-                seen.add(key)
-                vulnerabilities.append(vuln)
-                unique_chunk_vulns.append(vuln)
-            chunk_outputs.append(
-                {
-                    "chunk_index": chunk["index"],
-                    "chunk_name": chunk["name"],
-                    "chunk_kind": chunk["kind"],
-                    "start_line": chunk["start_line"],
-                    "end_line": chunk["end_line"],
-                    "source_line_count": chunk.get("source_line_count", max(1, len(original_code.splitlines()))),
-                    "chunker_version": chunk.get("chunker_version", CHUNKER_VERSION),
-                    "code": chunk.get("display_code", chunk.get("content", "")),
-                    "summary": summary,
-                    "vulnerabilities": unique_chunk_vulns,
-                    "corrected_code": "None",
-                }
-            )
-
-        corrected_chunks: list[str] = []
-        for chunk_output, chunk in zip(chunk_outputs, chunks):
-            chunk_vulns = chunk_output["vulnerabilities"]
-            if chunk_vulns:
-                corrected_chunk, _ = generate_corrected_code_for_file(
-                    state,
-                    chunk_vulns,
-                    chunk.get("display_code", chunk.get("content", "")),
-                )
-            else:
-                corrected_chunk = chunk.get("display_code", chunk.get("content", ""))
-            chunk_output["corrected_code"] = corrected_chunk
-            corrected_chunks.append(corrected_chunk)
-
-        corrected_code = "\n\n".join(corrected_chunks) if corrected_chunks else "None"
-        suffix = ".cpp" if language == "CPP" else ".c"
-        with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8") as handle:
-            handle.write(corrected_code)
-            candidate = handle.name
-        corrected_findings = analyze_file(candidate)
-        Path(candidate).unlink(missing_ok=True)
-        return {
-            "language": "C++" if language == "CPP" else "C",
-            "is_vulnerable": bool(vulnerabilities),
-            "vulnerabilities": vulnerabilities,
-            "corrected_code": corrected_code,
-            "static_findings": static_findings,
-            "corrected_code_is_clean": corrected_findings.strip() == "findings: Code is safe",
-            "chunk_outputs": chunk_outputs,
-            "chunks_created": len(chunks),
-            "chunk_cache_path": str(cache_path),
-        }
-    finally:
-        Path(file_path).unlink(missing_ok=True)
+    for event in iter_analysis_events(file_name, source_code):
+        if event["event"] == "file_result":
+            return event["result"]
+    raise RuntimeError("Scan ended without a result.")
 
 
 def iter_analysis_events(file_name: str, source_code: str):
-    source_code = deduplicate_repeated_source(normalize_source_newlines(source_code))
+    source_code = normalize_source_newlines(source_code)
     suffix = Path(file_name).suffix or ".c"
     with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8") as handle:
         handle.write(source_code)
@@ -923,14 +848,14 @@ def iter_analysis_events(file_name: str, source_code: str):
                 "message": f"Generating corrected code for chunk {chunk['index']}",
             }
             chunk_vulns = chunk_output["vulnerabilities"]
-            if chunk_vulns:
-                corrected_chunk, _ = generate_corrected_code_for_file(
-                    state,
-                    chunk_vulns,
-                    chunk.get("display_code", chunk.get("content", "")),
-                )
-            else:
-                corrected_chunk = chunk.get("display_code", chunk.get("content", ""))
+            corrected_chunk = "None"
+            if chunk_vulns and settings.scanner_ai_enabled and not state.get("warnings"):
+                try:
+                    corrected_chunk, _ = generate_corrected_code_for_file(
+                        state, chunk_vulns, chunk.get("display_code", chunk.get("content", "")),
+                    )
+                except Exception:
+                    state.setdefault("warnings", []).append("AI correction unavailable; findings retained.")
             chunk_output["corrected_code"] = corrected_chunk
             corrected_chunks.append(corrected_chunk)
             yield {
@@ -940,20 +865,23 @@ def iter_analysis_events(file_name: str, source_code: str):
                 "corrected_code": corrected_chunk,
             }
 
-        corrected_code = "\n\n".join(corrected_chunks) if corrected_chunks else "None"
+        corrected_code = "\n\n".join(corrected_chunks) if corrected_chunks and "None" not in corrected_chunks else "None"
         candidate_suffix = ".cpp" if language == "CPP" else ".c"
         with tempfile.NamedTemporaryFile("w", suffix=candidate_suffix, delete=False, encoding="utf-8") as handle:
             handle.write(corrected_code)
             candidate = handle.name
-        corrected_findings = analyze_file(candidate)
+        corrected_syntax_ok = corrected_code != "None" and syntax_check(Path(candidate), language)[0]
+        corrected_findings = analyze_file(candidate) if corrected_syntax_ok else "Correction unavailable or invalid"
         Path(candidate).unlink(missing_ok=True)
         result = {
+            "analysis_mode": "static_and_ai" if settings.scanner_ai_enabled and not state.get("warnings") else "static",
+            "warnings": list(dict.fromkeys(state.get("warnings", []))),
             "language": "C++" if language == "CPP" else "C",
             "is_vulnerable": bool(vulnerabilities),
             "vulnerabilities": vulnerabilities,
             "corrected_code": corrected_code,
             "static_findings": static_findings,
-            "corrected_code_is_clean": corrected_findings.strip() == "findings: Code is safe",
+            "corrected_code_is_clean": corrected_findings.strip() == "findings: No issues detected by configured static tools",
             "chunk_outputs": chunk_outputs,
             "chunks_created": len(chunks),
             "chunk_cache_path": str(cache_path),

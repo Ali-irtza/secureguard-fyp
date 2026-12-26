@@ -28,6 +28,8 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # ---------------------------------------------------------------------------
 FROM python:3.11-slim
 
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ cppcheck && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy installed packages from builder stage

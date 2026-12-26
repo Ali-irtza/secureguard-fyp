@@ -62,6 +62,8 @@ class ScanResponse(BaseModel):
     Response model for POST /teams/{team_id}/scans
     Returns full AI vulnerability scan results.
     """
+    analysis_mode: str = "static"
+    warnings: list[str] = Field(default_factory=list)
     status: str
     total_vulnerabilities: int
     overall_risk_level: str
