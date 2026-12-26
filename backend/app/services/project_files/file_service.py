@@ -708,12 +708,32 @@ def delete_project_file(
     """
     _require_project_owner(project_id, user_id, supabase)
 
-    path = _storage_path(project_id, filename)
+    rows = supabase.table("project_files").select("*").eq("project_id", project_id).eq("filename", filename).execute().data or []
+    if not rows:
+        raise HTTPException(404, "File not found")
+    row = rows[0]
+    path = row["storage_path"]
+    others = supabase.table("project_files").select("filename").eq("project_id", project_id).eq("storage_path", path).neq("id", row["id"]).execute().data or []
+    if others:
+        # A scan stores several sources in one archive. Retain the other files,
+        # but remove the deleted source from the archive too.
+        if not path.lower().endswith(".zip"):
+            raise HTTPException(409, "Multiple file records reference a non-archive object.")
+        keep = {item["filename"] for item in others}
+        raw = supabase.storage.from_(STORAGE_BUCKET).download(path)
+        buffer = io.BytesIO()
+        found = set()
+        with zipfile.ZipFile(io.BytesIO(raw)) as original, zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as updated:
+            for entry in original.infolist():
+                if entry.filename in keep:
+                    updated.writestr(entry.filename, original.read(entry))
+                    found.add(entry.filename)
+        if found != keep:
+            raise HTTPException(409, "Archive does not match the retained file records.")
+        _upload_bytes(path, buffer.getvalue(), "application/zip", supabase)
+    else:
+        supabase.storage.from_(STORAGE_BUCKET).remove([path])
 
-    # 1. Remove from storage
-    supabase.storage.from_(STORAGE_BUCKET).remove([path])
-
-    # 2. Remove from DB
     supabase.table("project_files").delete().eq("project_id", project_id).eq("filename", filename).execute()
 
     return ProjectFileDeleteResponse(deleted=filename)

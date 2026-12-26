@@ -86,7 +86,7 @@ async def import_github_file(
 
 
 @router.delete(
-    "/{project_id}/files/{filename}",
+    "/{project_id}/files/{filename:path}",
     response_model=ProjectFileDeleteResponse,
 )
 async def delete_file(
