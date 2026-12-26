@@ -11,8 +11,8 @@ const steps = [
   {
     icon: Shield,
     number: "02",
-    title: "AI Scanning",
-    description: "Our advanced AI analyzes your codebase, identifying vulnerabilities and security risks in real-time.",
+    title: "Static Analysis",
+    description: "Flawfinder and Cppcheck inspect your C/C++ source code and return findings that need review.",
   },
   {
     icon: FileText,

@@ -14,7 +14,7 @@ class ScanRequest(BaseModel):
     The client provides the branch name and the exact files to scan.
     """
     branch: str = Field(..., description="The name of the branch to scan.")
-    selected_files: List[str] = Field(..., description="List of file paths selected by the user to scan.")
+    selected_files: List[str] = Field(..., min_length=1, max_length=50, description="List of file paths selected by the user to scan.")
     project_id: str = Field(..., description="Project ID this scan belongs to")
     project_name: str = Field(default="", description="Display name for the project")
 

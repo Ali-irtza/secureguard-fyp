@@ -54,27 +54,7 @@ const AnimatedFooter = () => {
             </Link>
           </div>
 
-          {/* Social Icons */}
-          <div className="flex items-center gap-4">
-            <a 
-              href="#" 
-              className="text-gray-400 hover:text-emerald-400 transition-all duration-300 hover:drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]"
-            >
-              <Github className="h-5 w-5" />
-            </a>
-            <a 
-              href="#" 
-              className="text-gray-400 hover:text-emerald-400 transition-all duration-300 hover:drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]"
-            >
-              <Twitter className="h-5 w-5" />
-            </a>
-            <a 
-              href="#" 
-              className="text-gray-400 hover:text-emerald-400 transition-all duration-300 hover:drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]"
-            >
-              <Linkedin className="h-5 w-5" />
-            </a>
-          </div>
+          <a href="https://github.com/Ali-irtza/secureguard-fyp" aria-label="GitHub repository" target="_blank" rel="noreferrer" className="text-gray-400 hover:text-emerald-400"><Github className="h-5 w-5" /></a>
         </div>
 
         {/* Copyright */}

@@ -95,6 +95,7 @@ export interface ScanHistoryItem {
     medium: number;
     low: number;
   };
+  findings?: StoredVulnerability[];
   critical_findings?: Array<{
     id: string;
     severity: string;

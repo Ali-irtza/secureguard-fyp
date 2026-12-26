@@ -55,3 +55,10 @@ async def upsert_profile(
         supabase=supabase
     )
     return ProfileResponse(**profile_data)
+
+
+@router.get("/capabilities")
+async def capabilities():
+    from app.config import settings
+    from pathlib import Path
+    return {"github_app": bool(settings.github_app_id and settings.github_client_id and Path(settings.github_private_key_path).is_file())}

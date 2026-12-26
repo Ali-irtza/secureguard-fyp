@@ -1926,7 +1926,7 @@ const NewScan = () => {
             </div>
             <p className="text-muted-foreground max-w-lg">
               Upload your C or C++ code to detect vulnerabilities, 
-              security flaws, and potential exploits using AI-powered analysis.
+              security flaws, and potentially unsafe patterns using static analysis.
             </p>
           </div>
         </div>

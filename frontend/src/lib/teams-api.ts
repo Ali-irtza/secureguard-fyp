@@ -91,6 +91,7 @@ export async function apiFetch<T>(
     throw new Error(json.detail ?? `Request failed: ${res.status}`);
   }
 
+  if (options.method && options.method !== "GET") invalidateTeamsCache();
   return json as T;
 }
 
@@ -105,9 +106,9 @@ export async function apiFetch<T>(
 // next call to listTeams() fetches fresh data from the API.
 // ---------------------------------------------------------------------------
 
-const TEAMS_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const TEAMS_CACHE_TTL_MS = 15 * 1000; // Short fallback when realtime is unavailable
 
-let _teamsCache: { data: Team[]; timestamp: number } | null = null;
+let _teamsCache: { data: Team[]; timestamp: number; userId: string } | null = null;
 
 /** Clear the teams cache — called after any mutation */
 export function invalidateTeamsCache(): void {
@@ -142,13 +143,16 @@ export function invalidateTeamsCache(): void {
 
 /** GET /teams — all teams the current user belongs to (cached) */
 export async function listTeams(): Promise<Team[]> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const userId = session?.user.id;
+  if (!userId) { _teamsCache = null; throw new Error("Not authenticated"); }
   // Return cached data if fresh
-  if (_teamsCache && Date.now() - _teamsCache.timestamp < TEAMS_CACHE_TTL_MS) {
+  if (_teamsCache && _teamsCache.userId === userId && Date.now() - _teamsCache.timestamp < TEAMS_CACHE_TTL_MS) {
     return _teamsCache.data;
   }
 
   const data = await apiFetch<{ teams: Team[] }>("/teams");
-  _teamsCache = { data: data.teams, timestamp: Date.now() };
+  _teamsCache = { data: data.teams, timestamp: Date.now(), userId };
   return data.teams;
 }
 

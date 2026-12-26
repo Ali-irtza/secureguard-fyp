@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 
@@ -37,6 +39,8 @@ interface UserContextValue {
 const UserContext = createContext<UserContextValue | null>(null);
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const activeUserId = useRef<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,7 +48,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const fetchProfile = useCallback(async (userId: string) => {
     // Check localStorage cache first — show it instantly while DB fetch runs
     const cached = localStorage.getItem(`profile:${userId}`);
-    if (cached) {
+    if (cached && activeUserId.current === userId) {
       try { setProfile(JSON.parse(cached)); } catch { /* ignore bad cache */ }
     }
 
@@ -54,7 +58,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       .eq("id", userId)
       .single();
 
-    if (data) {
+    if (data && activeUserId.current === userId) {
       setProfile(data as ProfileRow);
       // Update cache with fresh data
       localStorage.setItem(`profile:${userId}`, JSON.stringify(data));
@@ -67,6 +71,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     // fetchProfile() is the only real network call — start it immediately.
     supabase.auth.getSession().then(({ data: { session } }) => {
       const currentUser = session?.user ?? null;
+      activeUserId.current = currentUser?.id ?? null;
       setUser(currentUser);
       if (currentUser) {
         fetchProfile(currentUser.id).finally(() => setLoading(false));
@@ -79,6 +84,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         const currentUser = session?.user ?? null;
+        if (activeUserId.current !== (currentUser?.id ?? null)) {
+          queryClient.clear();
+          activeUserId.current = currentUser?.id ?? null;
+        }
         setUser(currentUser);
         if (currentUser) {
           setProfile(prev => {
@@ -113,7 +122,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     );
 
     return () => subscription.unsubscribe();
-  }, [fetchProfile]);
+  }, [fetchProfile, queryClient]);
 
   // Writes only to profiles table — never to auth/user_metadata
   const updateProfile = useCallback(

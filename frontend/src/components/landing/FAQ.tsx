@@ -8,15 +8,15 @@ import {
 const faqs = [
   {
     question: "What programming languages are supported?",
-    answer: "SecureGuard Pro currently supports C and C++ with deep analysis capabilities. Our AI models are trained specifically on security patterns for each supported language.",
+    answer: "C and C++ source files and supported headers. Upload individual files or a ZIP, or select files from a connected public repository.",
   },
   {
     question: "How secure is my code during scanning?",
-    answer: "Your code is stored in encrypted, isolated containers so you can rescan anytime without re-uploading. We use end-to-end encryption for all data transfers. Only you and your authorized team members can access your stored code.",
+    answer: "Source files and reports are stored in private Supabase buckets, with authenticated access checks. Analysis runs on the server. Avoid uploading secrets or confidential code to this portfolio deployment.",
   },
   {
-    question: "How does the AI-driven analysis detect vulnerabilities?",
-    answer: "The FastAPI backend utilizes specialized AI models to scan your code for flaws, generating a comprehensive Vulnerability Report that categorizes risks by severity and provides suggested fixes.",
+    question: "How does analysis detect vulnerabilities?",
+    answer: "The hosted backend runs Flawfinder and Cppcheck. AI review is disabled. Static analysis can miss issues and produce false positives; verify findings before applying a fix.",
   },
 ];
 

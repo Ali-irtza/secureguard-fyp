@@ -44,7 +44,7 @@ GITHUB_API = "https://api.github.com"
 C_CPP_EXTENSIONS = (".c", ".cpp", ".h", ".hpp", ".cc", ".cxx", ".hxx")
 
 # Frontend URL to redirect back to after OAuth callback
-FRONTEND_PROJECT_BASE_URL = "http://localhost:8080/projects"
+FRONTEND_PROJECT_BASE_URL = settings.cors_origins_list[0].rstrip("/") + "/projects"
 
 # ---------------------------------------------------------------------------
 # Private helpers
@@ -53,31 +53,16 @@ FRONTEND_PROJECT_BASE_URL = "http://localhost:8080/projects"
 def _pat_headers(pat: str) -> dict:
     """Build standard GitHub API headers for a PAT request."""
     return {
-        "Authorization": f"Bearer {pat}",
+        **({"Authorization": f"Bearer {pat}"} if pat else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
 
 def _parse_github_owner_repo(repo_url: str) -> tuple[str, str]:
-    """
-    Parse a GitHub URL into (owner, repo).
-    Accepts https://github.com/owner/repo or https://github.com/owner/repo.git
-    """
-    clean = repo_url.rstrip("/").removesuffix(".git")
-    parts = clean.split("github.com/")
-    if len(parts) != 2:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid GitHub URL. Expected format: https://github.com/owner/repo",
-        )
-    segments = parts[1].split("/")
-    if len(segments) < 2:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid GitHub URL. Expected format: https://github.com/owner/repo",
-        )
-    return segments[0], segments[1]
+    from app.services.github_urls import parse_github_repository
+    return parse_github_repository(repo_url)
+
 
 
 async def _validate_repo_and_fetch_branches(
@@ -295,7 +280,7 @@ async def fetch_installation_repos(
 
     token = await _get_installation_token(installation_id)
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -368,7 +353,7 @@ async def select_installation_repo(
 
     token = await _get_installation_token(installation_id)
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -436,11 +421,6 @@ async def sync_branches(
         )
 
     installation_id = project_result.data.get("github_installation_id")
-    if not installation_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GitHub App not installed. Reconnect GitHub first.",
-        )
 
     repo_url = project_result.data["github_repo"]
     clean = repo_url.rstrip("/").removesuffix(".git")
@@ -454,7 +434,7 @@ async def sync_branches(
 
     token = await _get_installation_token(installation_id)
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -517,11 +497,7 @@ def _get_project_installation_token_sync(project_id: str, supabase: Client) -> t
             detail="No GitHub repository connected to this project",
         )
     installation_id = result.data.get("github_installation_id")
-    if not installation_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GitHub App not installed. Reconnect GitHub first.",
-        )
+
     repo_url = result.data["github_repo"]
     clean    = repo_url.rstrip("/").removesuffix(".git")
     parts    = clean.split("github.com/")
@@ -530,7 +506,7 @@ def _get_project_installation_token_sync(project_id: str, supabase: Client) -> t
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid GitHub repo URL stored for this project",
         )
-    return parts[1], installation_id
+    return parts[1], installation_id or 0
 
 
 async def fetch_branch_files_oauth(
@@ -546,7 +522,7 @@ async def fetch_branch_files_oauth(
     token = await _get_installation_token(installation_id)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -588,7 +564,7 @@ async def fetch_file_content_oauth(
     token = await _get_installation_token(installation_id)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -653,6 +629,7 @@ async def connect_github_repo(
         .update({
             "github_repo":     repo_url,
             "github_branches": branches,
+            "github_installation_id": None,
         })
         .eq("id", project_id)
         .execute()
@@ -832,7 +809,7 @@ async def fetch_selected_code_with_pat(
     headers = _pat_headers(pat)
     files_content: Dict[str, str] = {}
 
-    if len(selected_files) < 50:
+    if len(selected_files) <= 50:
         # Concurrent blob API — best for small selections
         async with httpx.AsyncClient(timeout=30.0) as client:
             tasks = [
@@ -902,13 +879,13 @@ async def fetch_selected_code_oauth(
     token = await _get_installation_token(installation_id)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     files_content: Dict[str, str] = {}
 
-    if len(selected_files) < 50:
+    if len(selected_files) <= 50:
         async with httpx.AsyncClient(timeout=30.0) as client:
             tasks = [
                 _fetch_blob_content_pat(client, *repo_full_name.split("/", 1), path, branch, headers)

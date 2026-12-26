@@ -12,7 +12,7 @@ from app.models.teams import TeamResponse, GithubAuthorizeResponse, BranchFileIt
 from app.services.teams.team_service import require_admin, require_member, fetch_members_for_team, build_team_response
 
 GITHUB_API = "https://api.github.com"
-FRONTEND_TEAM_URL = "http://localhost:8080/team"
+FRONTEND_TEAM_URL = settings.cors_origins_list[0].rstrip("/") + "/team"
 GITHUB_APP_SLUG = "secureguard-pro"
 
 def _load_private_key() -> str:
@@ -35,6 +35,8 @@ def _make_github_app_jwt() -> str:
     return jwt.encode(payload, private_key, algorithm="RS256")
 
 async def _get_installation_token(installation_id: int) -> str:
+    if not installation_id:
+        return ""  # Public repository access; GitHub still enforces its rate limit.
     app_jwt = _make_github_app_jwt()
     async with httpx.AsyncClient(timeout=10.0) as client:
         resp = await client.post(
@@ -53,20 +55,9 @@ async def _get_installation_token(installation_id: int) -> str:
     return resp.json()["token"]
 
 def _parse_github_owner_repo(repo_url: str) -> tuple[str, str]:
-    clean = repo_url.rstrip("/").removesuffix(".git")
-    parts = clean.split("github.com/")
-    if len(parts) != 2:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid GitHub URL. Expected format: https://github.com/owner/repo",
-        )
-    segments = parts[1].split("/")
-    if len(segments) < 2:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid GitHub URL. Expected format: https://github.com/owner/repo",
-        )
-    return segments[0], segments[1]
+    from app.services.github_urls import parse_github_repository
+    return parse_github_repository(repo_url)
+
 
 async def connect_github_repo(team_id: str, repo_url: str, pat: str, user_id: str, supabase: Client) -> TeamResponse:
     require_admin(team_id, user_id, supabase)
@@ -74,7 +65,7 @@ async def connect_github_repo(team_id: str, repo_url: str, pat: str, user_id: st
     owner, repo = _parse_github_owner_repo(repo_url)
 
     headers = {
-        "Authorization": f"Bearer {pat}",
+        **({"Authorization": f"Bearer {pat}"} if pat else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -114,6 +105,7 @@ async def connect_github_repo(team_id: str, repo_url: str, pat: str, user_id: st
         .update({
             "github_repo":     repo_url,
             "github_branches": branches,
+            "github_installation_id": None,
         })
         .eq("id", team_id)
         .execute()
@@ -136,7 +128,7 @@ async def sync_branches(team_id: str, user_id: str, supabase: Client) -> TeamRes
     token = await _get_installation_token(installation_id)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -243,7 +235,7 @@ async def fetch_installation_repos(team_id: str, user_id: str, supabase: Client)
 
     token = await _get_installation_token(installation_id)
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -284,7 +276,7 @@ async def select_installation_repo(team_id: str, repo_full_name: str, repo_url: 
 
     token = await _get_installation_token(installation_id)
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -365,18 +357,13 @@ def _get_repo_full_name(team_id: str, supabase: Client) -> tuple[str, int]:
         )
 
     installation_id = team.data.get("github_installation_id")
-    if not installation_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GitHub App not installed. Reconnect GitHub first.",
-        )
 
     repo_url = team.data["github_repo"]
     # Extract owner/repo from URL
     clean = repo_url.rstrip("/").removesuffix(".git")
     parts = clean.split("github.com/")
     if len(parts) == 2:
-        return parts[1], installation_id
+        return parts[1], installation_id or 0
 
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
@@ -394,7 +381,7 @@ async def fetch_branch_files(
     token = await _get_installation_token(installation_id)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -440,7 +427,7 @@ async def fetch_file_content(
     token = await _get_installation_token(installation_id)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }

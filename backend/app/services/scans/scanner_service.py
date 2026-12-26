@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from supabase import Client
 from typing import List, Dict
 
-from app.services.teams.github_service import _get_installation_token, _parse_github_owner_repo
+from app.services.teams.github_service import _get_installation_token, _parse_github_owner_repo, _check_branch_access
 from app.services.teams.team_service import require_member
 from app.services.model_scanner.graph_runner import SyntaxValidationError, iter_analysis_events, run_analysis
 
@@ -29,18 +29,13 @@ async def _get_token_for_team(team_id: str, supabase: Client) -> str:
     team_result = supabase.table("teams").select("github_installation_id").eq("id", team_id).single().execute()
     installation_id = team_result.data.get("github_installation_id") if team_result.data else None
 
-    if not installation_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GitHub App is not installed for this team. Connect GitHub first.",
-        )
     return await _get_installation_token(installation_id)
 
 async def fetch_branch_files(team_id: str, branch_name: str, user_id: str, supabase: Client) -> List[str]:
     """
     Fetches the Git tree for a branch and filters it to return only C/C++ files.
     """
-    require_member(team_id, user_id, supabase)
+    _check_branch_access(team_id, user_id, branch_name, supabase)
     
     team_result = supabase.table("teams").select("github_repo").eq("id", team_id).single().execute()
     repo_url = team_result.data.get("github_repo")
@@ -51,7 +46,7 @@ async def fetch_branch_files(team_id: str, branch_name: str, user_id: str, supab
     token = await _get_token_for_team(team_id, supabase)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -81,10 +76,11 @@ async def fetch_branch_files(team_id: str, branch_name: str, user_id: str, supab
         
         return c_cpp_files
 
-async def _fetch_blob_content(client: httpx.AsyncClient, owner: str, repo: str, file_path: str, headers: dict) -> tuple[str, str]:
+async def _fetch_blob_content(client: httpx.AsyncClient, owner: str, repo: str, file_path: str, headers: dict, branch: str) -> tuple[str, str]:
     """Fetches a single file's content via the GitHub Contents API."""
     resp = await client.get(
         f"{GITHUB_API}/repos/{owner}/{repo}/contents/{file_path}",
+        params={"ref": branch},
         headers=headers
     )
     if resp.status_code == 200:
@@ -100,7 +96,7 @@ async def fetch_selected_code_hybrid(team_id: str, branch_name: str, selected_fi
     If < 50 files, uses concurrent API requests (Blob API).
     If >= 50 files, downloads the zipball and extracts only what's needed in memory.
     """
-    require_member(team_id, user_id, supabase)
+    _check_branch_access(team_id, user_id, branch_name, supabase)
 
     if not selected_files:
         return {}
@@ -114,26 +110,27 @@ async def fetch_selected_code_hybrid(team_id: str, branch_name: str, selected_fi
     token = await _get_token_for_team(team_id, supabase)
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
     files_content: Dict[str, str] = {}
 
-    if len(selected_files) < 50:
+    if len(selected_files) <= 50:
         # ---------------------------------------------------------
         # BLOB APPROACH: Concurrent HTTP requests for small batches
         # ---------------------------------------------------------
         async with httpx.AsyncClient(timeout=30.0) as client:
             tasks = [
-                _fetch_blob_content(client, owner, repo, path, headers)
+                _fetch_blob_content(client, owner, repo, path, headers, branch_name)
                 for path in selected_files
             ]
             results = await asyncio.gather(*tasks)
             for file_path, content in results:
-                if content:
-                    files_content[file_path] = content
+                if not content:
+                    raise HTTPException(422, f"Could not retrieve source file: {file_path}")
+                files_content[file_path] = content
     else:
         # ---------------------------------------------------------
         # ZIPBALL APPROACH: Download zip into memory, extract targeted files
