@@ -23,4 +23,12 @@ In Supabase Authentication URL Configuration, set the Site URL to the actual fro
 
 ## Remaining hosted checks
 
-The backend server key, hosted Auth redirects and live login/upload/report checks must be verified before reporting that the complete deployed application works. The local scanner tests and database RLS tests do not establish hosted authentication or persistence.
+The backend server key is saved for Production. The API Container Runtime deployment reached READY on commit `011dd98`; the frontend reached READY on `5934e19`.
+
+Live URLs:
+- Frontend: https://secureguard-ali-irtzas-projects.vercel.app
+- API: https://secureguard-api-ali-irtzas-projects.vercel.app
+
+Hosted verification on December 27, 2026: production health returned HTTP 200; a temporary synthetic account signed in through Supabase Auth; the API created a C project, accepted a multipart source upload, found CWE-120/CWE-119, saved two vulnerability rows and a completed scan, reopened the scan and served a valid PDF report. CORS returned the exact frontend origin. These were real hosted API, Auth, database and storage calls. The test account was seeded for verification rather than exercising email confirmation.
+
+Self-service email confirmation/recovery redirects and OAuth provider setup still require dashboard verification. Full browser interaction testing is not complete. AI stays disabled, so the verified path is static analysis without a paid model.
