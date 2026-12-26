@@ -31,4 +31,8 @@ Live URLs:
 
 Hosted verification on December 27, 2026: production health returned HTTP 200; a temporary synthetic account signed in through Supabase Auth; the API created a C project, accepted a multipart source upload, found CWE-120/CWE-119, saved two vulnerability rows and a completed scan, reopened the scan and served a valid PDF report. CORS returned the exact frontend origin. These were real hosted API, Auth, database and storage calls. The test account was seeded for verification rather than exercising email confirmation.
 
-Self-service email confirmation/recovery redirects and OAuth provider setup still require dashboard verification. Full browser interaction testing is not complete. AI stays disabled, so the verified path is static analysis without a paid model.
+The production Site URL and exact `/auth/callback` and `/reset-password` redirect URLs were saved and verified in Supabase Dashboard on December 27, 2026. The public sign-in page renders successfully. Actual email delivery and every browser control have not been tested. Google/GitHub application sign-in still requires provider credentials; dashboard sign-in is separate from application sign-in.
+
+Supabase's default mail service only sends to pre-authorized organization addresses. General public email registration/recovery requires a separately configured SMTP provider (which must respect the zero-spend requirement). Email confirmation remains enabled. AI stays disabled, so the verified scan path uses local static analysis without a paid model.
+
+The temporary hosted test account, database records and PDF report were removed after verification. One private synthetic source ZIP remains in storage because the legacy file-deletion handler computes a different path from the ZIP-backed source row; this cleanup issue does not affect the verified upload/scan/report flow and needs a follow-up fix.
