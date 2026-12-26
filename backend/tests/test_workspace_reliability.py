@@ -50,3 +50,9 @@ def test_team_scan_rejects_unassigned_or_viewer_branch_before_fetch(monkeypatch,
         asyncio.run(scanner_service.fetch_selected_code_hybrid('team',branch,['a.c'],'user',db))
     assert denied.value.status_code == 403
     db.table.assert_not_called()
+
+
+def test_public_connection_request_accepts_explicit_empty_token():
+    from app.models.teams import ConnectGithubRequest
+    request = ConnectGithubRequest(repo_url="https://github.com/owner/repo", pat="")
+    assert request.pat == ""

@@ -94,9 +94,7 @@ class ConnectGithubRequest(BaseModel):
     @field_validator("pat")
     @classmethod
     def pat_must_not_be_blank(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Personal Access Token cannot be blank")
-        return v.strip()
+        return v.strip()  # Empty means public repository access.
 
 
 class InviteMemberRequest(BaseModel):

@@ -91,7 +91,7 @@ async def connect_github_repo(team_id: str, repo_url: str, pat: str, user_id: st
                 params={"per_page": 100, "page": page},
             )
             if branch_resp.status_code != 200:
-                break
+                raise HTTPException(502, f"Could not fetch repository branches: {branch_resp.status_code}")
             batch = branch_resp.json()
             if not batch:
                 break
