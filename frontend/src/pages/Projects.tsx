@@ -309,6 +309,8 @@ const Projects = () => {
       name: newProjectName.trim(),
       language: newProjectLanguage || null,
       health_score: null,
+      github_repo: null,
+      github_branches: [],
       type: newProjectType,
       owner_id: userId ?? "",
       team_id: newProjectType === "team" ? newProjectTeamId : null,

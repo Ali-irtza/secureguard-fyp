@@ -6,6 +6,7 @@ import ConnectionStatus from "@/components/dashboard/ConnectionStatus";
 
 interface Alert {
   id: string;
+  scanId?: string;
   title: string;
   project: string;
   timeAgo: string;
@@ -76,6 +77,7 @@ const CriticalAlerts = ({ teamAlerts, isTeamView, userRole, realtimeAlerts, scan
           return (
             <div
               key={alert.id}
+              onClick={() => navigate("scanId" in alert && alert.scanId ? `/reports/${alert.scanId}` : "/alerts")}
               className="p-4 border-b border-border/30 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer group"
             >
               <div className="flex items-start gap-3">

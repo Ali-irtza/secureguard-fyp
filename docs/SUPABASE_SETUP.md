@@ -36,3 +36,15 @@ The production Site URL and exact `/auth/callback` and `/reset-password` redirec
 Supabase's default mail service only sends to pre-authorized organization addresses. General public email registration/recovery requires a separately configured SMTP provider (which must respect the zero-spend requirement). Email confirmation remains enabled. AI stays disabled, so the verified scan path uses local static analysis without a paid model.
 
 The temporary hosted test account, database records and PDF report were removed after verification. The archive cleanup defect found during the hosted test was fixed in PR #7 and deployed in backend commit `1d540e9`. Deletion now uses the stored path and rewrites shared ZIPs while preserving other members. All 26 scanner/upload/cleanup tests and GitHub checks passed. The leftover synthetic source ZIP was removed through the deployed API, and database checks confirmed no test project or test storage object remained.
+
+## Feature audit — December 27, 2026
+
+The hosted upload, saved scan, finding persistence, PDF retrieval and archive cleanup workflow was verified with synthetic accounts; the temporary records and objects were removed. Site and callback/reset redirect URLs are configured for the production frontend.
+
+GitHub OAuth application `SecureGuard` is registered with the exact Supabase `/auth/v1/callback` URL. Its secret is saved only in the Supabase provider settings. The live login button reaches GitHub's real identity/email consent screen. Google is still disabled: Google Cloud Console returned `Site Unavailable` in the connected browser. Do not mark Google sign-in as working without adding its genuine client credentials and testing the callback.
+
+The UI audit replaces demo alerts, notifications, teams and fabricated dashboard trends with account data; removes fake API-key generation and fake support submission success; wires Settings team deletion to the existing API; and makes header search apply the history filter. Notification read markers persist only in this browser. Support opens a GitHub issue draft for user review, rather than sending a message automatically.
+
+Public repositories use GitHub's unauthenticated API when no App installation exists. Anonymous GitHub rate limits apply. Private repository access still requires a GitHub App installation with server-side credentials; social sign-in is independent. `GET /auth/capabilities` lets the UI select the public URL flow when the App is unconfigured. Callback destinations derive from the configured frontend origin instead of localhost.
+
+Supabase's default email service is restricted to pre-authorized organization addresses. General email signup/recovery requires custom SMTP. Email confirmation remains enabled. AI review, automatic repairs, personal API-key issuance, scheduled scans and email notifications are not available on this deployment; no dummy controls should claim those operations succeeded.

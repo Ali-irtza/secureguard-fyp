@@ -5,18 +5,18 @@ import { useInView } from "@/hooks/use-in-view";
 const features = [
   {
     icon: Brain,
-    title: "AI Function Analysis",
-    description: "Deep learning models analyze your code structure and detect complex vulnerabilities that traditional scanners miss.",
+    title: "Static Source Analysis",
+    description: "Flawfinder and Cppcheck inspect C/C++ code for unsafe patterns, with source locations for review.",
   },
   {
     icon: Clock,
     title: "Real-time Reporting",
-    description: "Get instant feedback with detailed vulnerability reports as you code, with severity ratings and fix suggestions.",
+    description: "Inspect scan progress, saved findings, severity ratings and fix suggestions. Export PDF and CSV reports.",
   },
   {
     icon: GitBranch,
     title: "GitHub Integration",
-    description: "Connect your repositories and scan on every push automatically. Seamless CI/CD pipeline integration.",
+    description: "Connect a public repository, select its branch and supported files, then start a scan.",
   },
 ];
 
@@ -36,7 +36,7 @@ const AnimatedFeaturesGrid = () => {
             Powerful Security Features
           </h2>
           <p className="text-lg text-gray-400 max-w-2xl mx-auto">
-            Enterprise-grade vulnerability detection powered by cutting-edge AI technology
+            Source findings, reviewable evidence and saved scan history
           </p>
         </div>
 

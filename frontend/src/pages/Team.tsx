@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import BranchFileExplorer from "@/components/dashboard/BranchFileExplorer";
+import { hasGithubApp } from "@/lib/server-capabilities";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -297,10 +298,10 @@ const Team = () => {
   };
 
   const handleConnectGithub = async () => {
-    if (!selectedTeam || !repoUrl.trim() || !repoPat.trim()) return;
+    if (!selectedTeam || !repoUrl.trim()) return;
     setActionLoading(true);
     try {
-      const updated = await connectGithub(selectedTeam.id, repoUrl.trim(), repoPat.trim());
+      const updated = await connectGithub(selectedTeam.id, repoUrl.trim(), "");
       setTeams(prev => prev.map(t => t.id === updated.id ? updated : t));
       toast.success(`Repository connected — ${updated.github_branches.length} branches synced`);
       setRepoUrl("");
@@ -333,6 +334,7 @@ const Team = () => {
     if (!selectedTeam) return;
     setActionLoading(true);
     try {
+      if (!(await hasGithubApp())) { setConnectGithubOpen(true); setActionLoading(false); return; }
       const url = await getGithubAuthorizeUrl(selectedTeam.id);
       // Redirect the browser to GitHub's authorization page
       window.location.href = url;
@@ -1053,8 +1055,8 @@ const Team = () => {
             </DialogTitle>
             <DialogDescription>
               {selectedTeam?.github_repo
-                ? "Enter your PAT to re-sync the branch list. It will not be stored."
-                : "Link a repository for branch-based scanning"}
+                ? "Public repositories work without a token. Private repositories require a configured GitHub App."
+                : "Link a public GitHub repository for branch-based scanning"}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -1068,27 +1070,6 @@ const Team = () => {
                 className="bg-background/50 border-border/50"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="repo-pat">Personal Access Token</Label>
-              <div className="relative">
-                <Input
-                  id="repo-pat"
-                  type={showPat ? "text" : "password"}
-                  value={repoPat}
-                  onChange={e => setRepoPat(e.target.value)}
-                  placeholder="ghp_xxxxxxxxxxxx"
-                  className="bg-background/50 border-border/50 pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPat(!showPat)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPat ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground">Needs read-only repo scope. Never stored — used once to fetch branches.</p>
-            </div>
             <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/30 border border-border/30">
               <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
               <p className="text-xs text-muted-foreground">We only read your code for scanning. We never modify your repository.</p>
@@ -1098,7 +1079,7 @@ const Team = () => {
             <Button variant="ghost" onClick={() => { setConnectGithubOpen(false); setRepoPat(""); }}>Cancel</Button>
             <Button
               onClick={handleConnectGithub}
-              disabled={!repoUrl.trim() || !repoPat.trim() || actionLoading}
+              disabled={!repoUrl.trim() || actionLoading}
               className="bg-primary hover:bg-primary/90"
             >
               {actionLoading

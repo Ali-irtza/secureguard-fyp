@@ -112,31 +112,11 @@ const MetricCard = ({
 interface MetricsRowProps {
   totalScans: number;
   criticalVulns: number;
-  healthScore: number;
+  completedScans: number;
   isTeamView?: boolean;
 }
 
-const MetricsRow = ({ totalScans, criticalVulns, healthScore, isTeamView }: MetricsRowProps) => {
-  // Generate sparkline data (simulating last 7 days)
-  const generateSparklineData = (baseValue: number, trend: number) => {
-    const data = [];
-    for (let i = 0; i < 7; i++) {
-      const variance = Math.sin(i * 0.5) * baseValue * 0.2;
-      const value = Math.max(0, baseValue * (0.7 + (i / 7) * 0.5) + variance);
-      data.push({ value: Math.round(value) });
-    }
-    return data;
-  };
-
-  // Trend calculations (vs last 7 days)
-  const scansTrend = 12; // Mock trend
-  const criticalTrend = 8; // Mock trend
-  const healthTrend = -3; // Mock trend
-
-  const scansSparkline = generateSparklineData(totalScans / 7, scansTrend);
-  const criticalSparkline = generateSparklineData(criticalVulns / 5, criticalTrend);
-  const healthSparkline = generateSparklineData(healthScore / 100, healthTrend);
-
+const MetricsRow = ({ totalScans, criticalVulns, completedScans, isTeamView }: MetricsRowProps) => {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div className="animate-slide-up stagger-1">
@@ -146,9 +126,6 @@ const MetricsRow = ({ totalScans, criticalVulns, healthScore, isTeamView }: Metr
           icon={<Shield className="h-5 w-5" />}
           variant="default"
           teamLabel={isTeamView}
-          sparklineData={scansSparkline}
-          trend={scansTrend}
-          trendLabel="vs last 7 days"
         />
       </div>
       <div className="animate-slide-up stagger-2">
@@ -158,23 +135,17 @@ const MetricsRow = ({ totalScans, criticalVulns, healthScore, isTeamView }: Metr
           icon={<ShieldAlert className="h-5 w-5" />}
           variant="critical"
           teamLabel={isTeamView}
-          sparklineData={criticalSparkline}
-          trend={criticalTrend}
-          trendLabel="vs last 7 days"
         />
       </div>
       <div className="animate-slide-up stagger-3">
         <MetricCard
-          title={isTeamView ? "Team Health Score" : "Health Score"}
+          title="Completed Scans"
           value=""
           icon={<Activity className="h-5 w-5" />}
           variant="success"
           teamLabel={isTeamView}
-          sparklineData={healthSparkline}
-          trend={healthTrend}
-          trendLabel="vs last 7 days"
         >
-          <RadialProgress value={healthScore} />
+          <p className="text-4xl font-bold text-emerald-400">{completedScans}</p>
         </MetricCard>
       </div>
     </div>

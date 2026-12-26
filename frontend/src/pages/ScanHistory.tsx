@@ -1,3 +1,4 @@
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useState, useMemo } from "react";
 import { getScanDetail, getScanHistory, ScanDetailResult, ScanHistoryItem, StoredVulnerability } from "@/lib/scans-api";
 import { useQuery } from "@tanstack/react-query";
@@ -80,8 +81,10 @@ type SortDirection = "asc" | "desc";
 const ITEMS_PER_PAGE = 10;
 
 const ScanHistory = () => {
+  const { user } = useCurrentUser();
   const { data: rawScans = [], isLoading, isError } = useQuery({
-    queryKey: ["scan-history"],
+    queryKey: ["scan-history", user?.id],
+    enabled: !!user,
     queryFn: getScanHistory,
   });
 
@@ -104,7 +107,7 @@ const ScanHistory = () => {
     date: new Date(s.created_at),
     createdAt: s.created_at,
   }));
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get("search") || "");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [sortKey, setSortKey] = useState<SortKey>("date");

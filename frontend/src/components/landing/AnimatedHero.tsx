@@ -57,8 +57,8 @@ const AnimatedHero = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  const words = ["Secure", "Your", "Code", "with"];
-  const highlightWords = ["AI-Driven", "Precision"];
+  const words = ["Review", "Your", "Code", "with"];
+  const highlightWords = ["Source", "Evidence"];
 
   return (
     <section className="relative min-h-screen flex items-center justify-center pt-16 overflow-hidden">
@@ -106,7 +106,7 @@ const AnimatedHero = () => {
             style={{ transitionDelay: "800ms" }}
           >
             Detect hidden vulnerabilities in C and C++ before deployment. 
-            Protect your applications with enterprise-grade security analysis.
+            Inspect static findings, source locations and suggested fixes.
           </p>
 
           {/* CTA Button */}
@@ -132,9 +132,9 @@ const AnimatedHero = () => {
           {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-20">
             {[
-              { icon: Shield, value: 50, suffix: "K+", label: "Scans Completed", delay: 1200 },
-              { icon: Target, value: 99.9, suffix: "%", label: "Detection Rate", delay: 1350 },
-              { icon: Zap, value: 2.5, suffix: "s", label: "Avg Scan Time", delay: 1500 },
+              { icon: Shield, value: "C / C++", label: "Supported Languages", delay: 1200 },
+              { icon: Target, value: "2 Tools", label: "Flawfinder + Cppcheck", delay: 1350 },
+              { icon: Zap, value: "PDF / CSV", label: "Report Exports", delay: 1500 },
             ].map((stat, index) => (
               <div
                 key={index}
@@ -147,13 +147,7 @@ const AnimatedHero = () => {
                   <stat.icon className="h-6 w-6 text-primary animate-slow-spin group-hover:animate-spin-once" />
                 </div>
                 <p className="text-3xl font-bold text-foreground mb-1">
-                  {stat.suffix === "K+" ? (
-                    <AnimatedCounter end={stat.value} suffix={stat.suffix} />
-                  ) : stat.suffix === "%" ? (
-                    <AnimatedCounter end={99} suffix=".9%" />
-                  ) : (
-                    <AnimatedCounter end={2} suffix=".5s" />
-                  )}
+                  {stat.value}
                 </p>
                 <p className="text-sm text-muted-foreground">{stat.label}</p>
               </div>

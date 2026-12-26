@@ -52,9 +52,9 @@ export type { BranchFilesResponse, FileContentResponse };
 // fetches fresh data from the API automatically.
 // ---------------------------------------------------------------------------
 
-const PROJECTS_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const PROJECTS_CACHE_TTL_MS = 15 * 1000; // Short fallback when realtime is unavailable
 
-let _projectsCache: { data: Project[]; timestamp: number } | null = null;
+let _projectsCache: { data: Project[]; timestamp: number; userId: string } | null = null;
 
 /** Clear the projects cache — called after any mutation */
 export function invalidateProjectsCache(): void {
@@ -83,13 +83,16 @@ export function invalidateProjectsCache(): void {
 
 /** GET /projects — all projects visible to the current user (cached) */
 export async function listProjects(): Promise<Project[]> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const userId = session?.user.id;
+  if (!userId) { _projectsCache = null; throw new Error("Not authenticated"); }
   // Return cached data if still fresh
-  if (_projectsCache && Date.now() - _projectsCache.timestamp < PROJECTS_CACHE_TTL_MS) {
+  if (_projectsCache && _projectsCache.userId === userId && Date.now() - _projectsCache.timestamp < PROJECTS_CACHE_TTL_MS) {
     return _projectsCache.data;
   }
 
   const data = await apiFetch<{ projects: Project[] }>("/projects");
-  _projectsCache = { data: data.projects, timestamp: Date.now() };
+  _projectsCache = { data: data.projects, timestamp: Date.now(), userId };
   return data.projects;
 }
 

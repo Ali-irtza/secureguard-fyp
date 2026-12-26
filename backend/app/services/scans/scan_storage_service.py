@@ -208,15 +208,17 @@ def get_scans_for_user(
         "get_scans_for_user.vulnerabilities_select",
         lambda: (
             supabase.table("vulnerabilities")
-            .select("scan_id,severity,cwe_id,cwe_name,type,line_number,file_path,description,created_at")
+            .select("id,scan_id,severity,cwe_id,cwe_name,type,line_number,file_path,description,created_at")
             .in_("scan_id", scan_ids)
             .execute()
         ),
     )
     severity_counts: dict[str, dict[str, int]] = {}
     critical_findings: dict[str, list[dict]] = {}
+    findings: dict[str, list[dict]] = {}
     for vuln in vulns_result.data or []:
         scan_id = vuln["scan_id"]
+        findings.setdefault(scan_id, []).append(vuln)
         severity = str(vuln.get("severity") or "low").lower()
         severity_counts.setdefault(scan_id, {"critical": 0, "high": 0, "medium": 0, "low": 0})
         severity_counts[scan_id][severity if severity in severity_counts[scan_id] else "low"] += 1
@@ -226,6 +228,7 @@ def get_scans_for_user(
     for scan in scans:
         scan["severity_counts"] = severity_counts.get(scan["id"], {"critical": 0, "high": 0, "medium": 0, "low": 0})
         scan["critical_findings"] = critical_findings.get(scan["id"], [])
+        scan["findings"] = findings.get(scan["id"], [])
     return scans
 
 

@@ -2,7 +2,7 @@ const technologies = [
   {
     name: "C / C++",
     icon: "⚙️",
-    description: "Core Analysis Engine",
+    description: "Supported Source Languages",
   },
   {
     name: "Docker",
@@ -15,7 +15,7 @@ const technologies = [
     description: "High-Performance API",
   },
   {
-    name: "AWS",
+    name: "Supabase + Vercel",
     icon: "☁️",
     description: "Cloud Infrastructure",
   },

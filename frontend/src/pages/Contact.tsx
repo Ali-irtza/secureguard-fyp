@@ -16,8 +16,8 @@ const Contact = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Message sent! We'll get back to you soon.");
-    setFormData({ name: "", email: "", subject: "", message: "" });
+    const query = new URLSearchParams({ title: formData.subject, body: formData.message });
+    window.open(`https://github.com/Ali-irtza/secureguard-fyp/issues/new?${query}`, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -40,37 +40,15 @@ const Contact = () => {
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-4">Get in Touch</h1>
           <p className="text-muted-foreground max-w-xl mx-auto">
-            Have questions about SecureGuard Pro? We're here to help. 
-            Reach out and our team will respond within 24 hours.
+            Report a bug or suggest an improvement through the project repository.
           </p>
         </div>
 
         <div className="grid md:grid-cols-2 gap-12 max-w-5xl mx-auto">
           {/* Contact Form */}
           <div className="p-8 rounded-2xl bg-white/5 border border-white/10">
-            <h2 className="text-2xl font-bold mb-6">Send us a Message</h2>
+            <h2 className="text-2xl font-bold mb-6">Prepare a GitHub Issue</h2>
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium mb-2">Name</label>
-                <Input
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Your name"
-                  required
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-2">Email</label>
-                <Input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="you@example.com"
-                  required
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
               <div>
                 <label className="block text-sm font-medium mb-2">Subject</label>
                 <Input
@@ -94,63 +72,15 @@ const Contact = () => {
               </div>
               <Button type="submit" className="w-full" size="lg">
                 <Send className="mr-2 h-4 w-4" />
-                Send Message
+                Open Issue Draft
               </Button>
             </form>
           </div>
 
-          {/* Contact Info */}
-          <div className="space-y-8">
-            <div>
-              <h2 className="text-2xl font-bold mb-6">Contact Information</h2>
-              <div className="space-y-6">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <Mail className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-1">Email</h3>
-                    <p className="text-muted-foreground">support@secureguard.pro</p>
-                    <p className="text-muted-foreground">sales@secureguard.pro</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <MapPin className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-1">Location</h3>
-                    <p className="text-muted-foreground">San Francisco, CA</p>
-                    <p className="text-muted-foreground">United States</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <Clock className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-1">Support Hours</h3>
-                    <p className="text-muted-foreground">Monday - Friday</p>
-                    <p className="text-muted-foreground">9:00 AM - 6:00 PM PST</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* FAQ Link */}
-            <div className="p-6 rounded-xl bg-primary/10 border border-primary/20">
-              <h3 className="font-semibold mb-2">Looking for quick answers?</h3>
-              <p className="text-muted-foreground text-sm mb-4">
-                Check out our FAQ section for answers to common questions.
-              </p>
-              <Link to="/#faq">
-                <Button variant="outline" className="border-primary/30 hover:bg-primary/10">
-                  View FAQ
-                </Button>
-              </Link>
-            </div>
+          <div className="space-y-6">
+            <h2 className="text-2xl font-bold">Project Support</h2>
+            <p className="text-muted-foreground">This form opens a draft on GitHub. Review it before publishing. Issues are public; exclude source code, credentials and personal information.</p>
+            <Button asChild variant="outline"><a href="https://github.com/Ali-irtza/secureguard-fyp/issues" target="_blank" rel="noreferrer">View Project Issues</a></Button>
           </div>
         </div>
       </div>

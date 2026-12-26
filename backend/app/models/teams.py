@@ -82,7 +82,7 @@ class ConnectGithubRequest(BaseModel):
     It is NEVER stored — discarded immediately after the API call.
     """
     repo_url: str
-    pat:      str  # Personal Access Token — read-only repo scope required
+    pat:      str = ""  # Optional for public repositories; never persisted
 
     @field_validator("repo_url")
     @classmethod

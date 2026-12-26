@@ -14,7 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { mockTeams, CURRENT_USER_ID } from "@/lib/team-data";
+import { useWorkspaceData } from "@/hooks/use-workspace-data";
+import { useScanNotifications } from "@/hooks/use-scan-notifications";
 import { supabase } from "@/lib/supabase";
 import { useCurrentUser } from "@/hooks/use-current-user";
 
@@ -27,14 +28,11 @@ const DashboardTopBar = ({ hasNotifications = true }: DashboardTopBarProps) => {
   const [searchQuery, setSearchQuery] = useState("");
   const { displayName, email, avatarUrl, initials } = useCurrentUser();
 
-  // Determine primary role (highest privilege across all teams)
-  const primaryRole = useMemo(() => {
-    const userTeams = mockTeams.filter(t => t.members.some(m => m.id === CURRENT_USER_ID));
-    if (userTeams.some(t => t.currentUserRole === "admin")) return "admin";
-    if (userTeams.some(t => t.currentUserRole === "developer")) return "developer";
-    if (userTeams.length > 0) return "viewer";
-    return null;
-  }, []);
+  const { teams } = useWorkspaceData();
+  const { notifications, markRead } = useScanNotifications();
+  const unread = notifications.filter(notification => !notification.read);
+  const roles = (teams.data ?? []).map(team => team.current_user_role);
+  const primaryRole = roles.includes("admin") ? "admin" : roles.includes("developer") ? "developer" : roles.length ? "viewer" : null;
 
   const getRoleBadgeClasses = (role: string) => {
     switch (role) {
@@ -82,7 +80,7 @@ const DashboardTopBar = ({ hasNotifications = true }: DashboardTopBarProps) => {
           <DropdownMenuTrigger asChild>
             <button className="relative p-2 rounded-xl hover:bg-muted/50 transition-colors">
               <Bell className="h-5 w-5 text-muted-foreground" />
-              {hasNotifications && (
+              {unread.length > 0 && (
                 <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 bg-destructive rounded-full animate-pulse" />
               )}
             </button>
@@ -90,20 +88,14 @@ const DashboardTopBar = ({ hasNotifications = true }: DashboardTopBarProps) => {
           <DropdownMenuContent align="end" className="w-80 glass-card border-border/50">
             <DropdownMenuLabel>Notifications</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="flex flex-col items-start gap-1 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 bg-destructive rounded-full" />
-                <span className="font-medium">Critical vulnerability found</span>
-              </div>
-              <span className="text-xs text-muted-foreground">SQL Injection in auth-service • 2m ago</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="flex flex-col items-start gap-1 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 bg-yellow-500 rounded-full" />
-                <span className="font-medium">Scan completed</span>
-              </div>
-              <span className="text-xs text-muted-foreground">frontend-app scan finished • 15m ago</span>
-            </DropdownMenuItem>
+            {notifications.length === 0 && <DropdownMenuItem>No scan notifications yet</DropdownMenuItem>}
+            {notifications.slice(0, 3).map(notification => (
+              <DropdownMenuItem key={notification.id} className="flex flex-col items-start gap-1 py-3"
+                onClick={() => { markRead(notification.id); navigate(`/reports/${notification.id}`); }}>
+                <span className="font-medium">{notification.title}</span>
+                <span className="text-xs text-muted-foreground">{notification.description}</span>
+              </DropdownMenuItem>
+            ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem 
               className="text-center text-primary justify-center cursor-pointer"

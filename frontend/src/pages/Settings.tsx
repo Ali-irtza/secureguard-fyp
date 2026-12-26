@@ -21,7 +21,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { mockTeams, CURRENT_USER_ID } from "@/lib/team-data";
+import { useWorkspaceData } from "@/hooks/use-workspace-data";
+import { deleteTeam } from "@/lib/teams-api";
 import { useCurrentUser, type UpdateProfilePayload } from "@/hooks/use-current-user";
 
 const Settings = () => {
@@ -103,12 +104,9 @@ const Settings = () => {
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   // ---------------------------------------------------------------------------
-  // Team data (still from mock until teams feature is built)
-  // ---------------------------------------------------------------------------
-  const userTeams = useMemo(
-    () => mockTeams.filter(t => t.members.some(m => m.id === CURRENT_USER_ID)),
-    []
-  );
+  // Account team memberships come from the authenticated API.
+  const { teams } = useWorkspaceData();
+  const userTeams = (teams.data ?? []).map(team => ({ ...team, currentUserRole: team.current_user_role, githubRepo: team.github_repo }));
   const hasTeams = userTeams.length > 0;
 
   // Sync active tab from URL query param (?tab=profile)
@@ -120,23 +118,6 @@ const Settings = () => {
       setActiveTab(tab);
     }
   }, [searchParams, hasTeams]);
-
-  // ---------------------------------------------------------------------------
-  // API Key state (placeholder until backend API key feature is built)
-  // ---------------------------------------------------------------------------
-  const [apiKey] = useState("sg_live_aBcDeFgHiJkLmNoPqRsTuVwXyZ123456");
-  const [showKey, setShowKey] = useState(false);
-  const maskedKey = `${"•".repeat(32)}${apiKey.slice(-8)}`;
-
-  // ---------------------------------------------------------------------------
-  // Notification state (local for now — will be persisted to DB later)
-  // ---------------------------------------------------------------------------
-  const [notifications, setNotifications] = useState({
-    criticalAlerts: true,
-    scanCompleted: false,
-    newProject: false,
-    teamMemberScanned: false,
-  });
 
   // ---------------------------------------------------------------------------
   // Handlers
@@ -220,15 +201,6 @@ const Settings = () => {
       setConfirmPassword("");
     }
     setIsSavingPassword(false);
-  };
-
-  const handleCopyKey = () => {
-    navigator.clipboard.writeText(apiKey);
-    toast.success("API key copied to clipboard");
-  };
-
-  const handleRegenerateKey = () => {
-    toast.success("New API key generated successfully");
   };
 
   const getRoleBadgeClasses = (role: string) => {
@@ -437,102 +409,17 @@ const Settings = () => {
                 API KEYS TAB
             ---------------------------------------------------------------- */}
             <TabsContent value="api-keys" className="mt-0">
-              <Card className="bg-card/50 backdrop-blur-sm border-border/50">
-                <CardHeader>
-                  <CardTitle>Personal Access Token</CardTitle>
-                  <CardDescription>
-                    Use this token to authenticate API requests from external tools and scripts
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-3">
-                    <Label>Your API Key</Label>
-                    <div className="flex gap-2">
-                      <div className="flex-1 relative">
-                        <Input
-                          value={showKey ? apiKey : maskedKey}
-                          readOnly
-                          className="bg-background/50 border-border/50 font-mono text-sm pr-10"
-                        />
-                        <button
-                          onClick={() => setShowKey(!showKey)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                      <Button variant="outline" size="icon" onClick={handleCopyKey}>
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20">
-                    <p className="text-sm text-destructive">
-                      <strong>Keep your API key secure.</strong> Do not share it publicly or commit it to version control.
-                      If compromised, regenerate it immediately.
-                    </p>
-                  </div>
-
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" className="gap-2">
-                        <RefreshCw className="h-4 w-4" /> Regenerate Token
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Regenerate API Token?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          This will invalidate your current token immediately. Any applications using the old token will stop working.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleRegenerateKey} className="bg-destructive hover:bg-destructive/90">
-                          Regenerate
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </CardContent>
-              </Card>
+              <Card><CardHeader><CardTitle>API Access</CardTitle>
+                <CardDescription>The API uses your signed-in Supabase session. Personal API-key issuance is not available.</CardDescription>
+              </CardHeader><CardContent>
+                <p className="text-sm text-muted-foreground">External clients authenticate with a Supabase user access token in the Authorization: Bearer header.</p>
+                <Button asChild variant="outline" className="mt-4"><a href="https://github.com/Ali-irtza/secureguard-fyp/tree/dev/backend" target="_blank" rel="noreferrer">Open Backend Documentation</a></Button>
+              </CardContent></Card>
             </TabsContent>
-
-            {/* ----------------------------------------------------------------
-                NOTIFICATIONS TAB
-            ---------------------------------------------------------------- */}
             <TabsContent value="notifications" className="mt-0">
-              <Card className="bg-card/50 backdrop-blur-sm border-border/50">
-                <CardHeader>
-                  <CardTitle>Notification Preferences</CardTitle>
-                  <CardDescription>Choose what alerts and updates you want to receive</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  {[
-                    { key: "criticalAlerts", label: "Critical Bug Alerts", desc: "Get notified immediately when critical vulnerabilities are found" },
-                    { key: "scanCompleted", label: "Scan Completed", desc: "Notify when a security scan finishes" },
-                    { key: "newProject", label: "New Project Added", desc: "Notify when a team member adds a new project" },
-                    ...(hasTeams ? [{ key: "teamMemberScanned", label: "Team Member Scanned", desc: "Get notified when a team member completes a scan" }] : []),
-                  ].map(({ key, label, desc }) => (
-                    <div key={key} className="flex items-center justify-between p-4 rounded-lg bg-background/30 border border-border/30">
-                      <div className="space-y-1">
-                        <Label htmlFor={key} className="font-medium">{label}</Label>
-                        <p className="text-sm text-muted-foreground">{desc}</p>
-                      </div>
-                      <Switch
-                        id={key}
-                        checked={notifications[key as keyof typeof notifications]}
-                        onCheckedChange={(checked) =>
-                          setNotifications(prev => ({ ...prev, [key]: checked }))
-                        }
-                      />
-                    </div>
-                  ))}
-
-                  <Button onClick={() => toast.success("Notification preferences saved")} className="bg-primary hover:bg-primary/90">
-                    Save Preferences
-                  </Button>
+              <Card><CardHeader><CardTitle>Scan Notifications</CardTitle><CardDescription>Completed and failed scans appear in your activity feed.</CardDescription></CardHeader>
+                <CardContent><p className="text-sm text-muted-foreground">Read status is saved in this browser. Email delivery is not configured.</p>
+                  <Button className="mt-4" onClick={() => navigate("/notifications")}>View Notifications</Button>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -597,7 +484,7 @@ const Settings = () => {
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => toast.success(`${team.name} deleted`)} className="bg-destructive hover:bg-destructive/90">
+                                    <AlertDialogAction onClick={async () => { try { await deleteTeam(team.id); await teams.refetch(); toast.success("Team deleted"); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not delete team"); } }} className="bg-destructive hover:bg-destructive/90">
                                       Delete Team
                                     </AlertDialogAction>
                                   </AlertDialogFooter>

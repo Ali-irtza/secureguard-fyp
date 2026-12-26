@@ -1,3 +1,5 @@
+import { Input } from "@/components/ui/input";
+import { hasGithubApp } from "@/lib/server-capabilities";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -31,6 +33,7 @@ import {
   type ProjectFile, type FileSource,
 } from "@/lib/project-files-api";
 import {
+  invalidateProjectsCache,
   type Project,
   updateProject,
   getProjectGithubAuthorizeUrl,
@@ -142,6 +145,8 @@ const ProjectGithubCard = ({ project, onProjectUpdated }: ProjectGithubCardProps
   const { toast } = useToast();
 
   // ── State ─────────────────────────────────────────────────────────────────
+  const [publicRepoOpen, setPublicRepoOpen] = useState(false);
+  const [publicRepoUrl, setPublicRepoUrl] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [refreshing,    setRefreshing]    = useState(false);
   const [repoPicker,    setRepoPicker]    = useState(false);
@@ -152,6 +157,7 @@ const ProjectGithubCard = ({ project, onProjectUpdated }: ProjectGithubCardProps
   const handleGithubOAuth = async () => {
     setActionLoading(true);
     try {
+      if (!(await hasGithubApp())) { setPublicRepoOpen(true); setActionLoading(false); return; }
       const url = await getProjectGithubAuthorizeUrl(project.id);
       window.location.href = url;
     } catch (err: any) {
@@ -313,6 +319,21 @@ const ProjectGithubCard = ({ project, onProjectUpdated }: ProjectGithubCardProps
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={publicRepoOpen} onOpenChange={setPublicRepoOpen}>
+        <DialogContent><DialogHeader><DialogTitle>Connect a Public Repository</DialogTitle>
+          <DialogDescription>Enter its GitHub URL. Private repository installation requires a configured GitHub App.</DialogDescription></DialogHeader>
+          <Input aria-label="Public GitHub repository URL" placeholder="https://github.com/owner/repository" value={publicRepoUrl} onChange={event => setPublicRepoUrl(event.target.value)} />
+          <DialogFooter><Button disabled={actionLoading || !publicRepoUrl.trim()} onClick={async () => {
+            setActionLoading(true);
+            try {
+              const updated = await apiFetch<Project>(`/projects/${project.id}/github`, { method: "POST", body: JSON.stringify({ repo_url: publicRepoUrl.trim(), pat: "" }) });
+              invalidateProjectsCache(); onProjectUpdated(updated); setPublicRepoOpen(false); toast({title:"Repository connected"});
+            } catch(error) { toast({ title:"Connection failed", description: error instanceof Error ? error.message : "Please try again", variant:"destructive" }); }
+            finally { setActionLoading(false); }
+          }}>Connect Repository</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Repo Picker — shown after OAuth callback when multiple repos are available */}
       <Dialog open={repoPicker} onOpenChange={(open) => { if (!open) { setRepoPicker(false); setGithubRepos([]); } }}>
@@ -905,9 +926,7 @@ const ProjectDetail = () => {
 
     setUploadQueue((prev) => prev.map((i) => i.id === pending.id ? { ...i, status: "uploading" } : i));
 
-    uploadProjectFile(projectId, pending.file, (progress) =>
-      setUploadQueue((prev) => prev.map((i) => i.id === pending.id ? { ...i, progress } : i))
-    )
+    uploadProjectFile(projectId, pending.file)
       .then((result) => {
         setUploadQueue((prev) => prev.map((i) => i.id === pending.id ? { ...i, status: "done", progress: 100 } : i));
         setFiles((prev) => {

@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router-dom";
+import { useScanNotifications } from "@/hooks/use-scan-notifications";
 import { useState } from "react";
 import { Bell, CheckCircle, AlertTriangle, Info, Filter } from "lucide-react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -13,21 +15,14 @@ interface Notification {
   read: boolean;
 }
 
-const mockNotifications: Notification[] = [
-  { id: "1", title: "Critical vulnerability found", description: "SQL Injection detected in auth-service", type: "critical", timeAgo: "2 minutes ago", read: false },
-  { id: "2", title: "Scan completed", description: "frontend-app scan finished successfully", type: "success", timeAgo: "15 minutes ago", read: false },
-  { id: "3", title: "New project added", description: "api-gateway was added to your workspace", type: "info", timeAgo: "1 hour ago", read: true },
-  { id: "4", title: "Medium severity issue", description: "Outdated dependency in payment-service", type: "warning", timeAgo: "2 hours ago", read: true },
-  { id: "5", title: "Weekly summary ready", description: "Your weekly security report is available", type: "info", timeAgo: "1 day ago", read: true },
-  { id: "6", title: "XSS vulnerability patched", description: "Issue resolved in user-dashboard", type: "success", timeAgo: "2 days ago", read: true },
-];
-
 const Notifications = () => {
+  const { notifications, markRead, isLoading, error } = useScanNotifications();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<"all" | "unread">("all");
 
   const filteredNotifications = filter === "unread" 
-    ? mockNotifications.filter(n => !n.read)
-    : mockNotifications;
+    ? notifications.filter(n => !n.read)
+    : notifications;
 
   const getTypeIcon = (type: Notification["type"]) => {
     switch (type) {
@@ -75,11 +70,14 @@ const Notifications = () => {
               size="sm"
               onClick={() => setFilter("unread")}
             >
-              Unread ({mockNotifications.filter(n => !n.read).length})
+              Unread ({notifications.filter(n => !n.read).length})
             </Button>
           </div>
         </div>
 
+        <p className="text-sm text-muted-foreground">Read status is saved in this browser.</p>
+        {error && <p role="alert">Could not load notifications. Please try again.</p>}
+        {isLoading && <p>Loading notifications…</p>}
         {/* Notifications List */}
         <div className="glass-card overflow-hidden">
           {filteredNotifications.length === 0 ? (
@@ -91,6 +89,7 @@ const Notifications = () => {
             filteredNotifications.map((notification) => (
               <div
                 key={notification.id}
+                onClick={() => { markRead(notification.id); navigate(`/reports/${notification.id}`); }}
                 className={`p-4 border-b border-border/30 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer ${
                   !notification.read ? "bg-primary/5" : ""
                 }`}

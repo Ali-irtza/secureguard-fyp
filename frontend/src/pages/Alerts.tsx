@@ -1,3 +1,5 @@
+import { useWorkspaceData } from "@/hooks/use-workspace-data";
+import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { AlertTriangle, Shield, Filter, ChevronRight } from "lucide-react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -6,35 +8,36 @@ import { Badge } from "@/components/ui/badge";
 
 interface Alert {
   id: string;
+  scanId: string;
   title: string;
   description: string;
   project: string;
-  severity: "critical" | "high" | "medium";
+  severity: "critical" | "high" | "medium" | "low";
   timeAgo: string;
   status: "open" | "investigating" | "resolved";
 }
 
-const mockAlerts: Alert[] = [
-  { id: "1", title: "SQL Injection", description: "User input not sanitized in login form", project: "auth-service", severity: "critical", timeAgo: "2 hours ago", status: "open" },
-  { id: "2", title: "XSS Vulnerability", description: "Stored XSS in comment section", project: "frontend-app", severity: "critical", timeAgo: "4 hours ago", status: "investigating" },
-  { id: "3", title: "Hardcoded Secrets", description: "API keys found in source code", project: "api-gateway", severity: "critical", timeAgo: "6 hours ago", status: "open" },
-  { id: "4", title: "Path Traversal", description: "File access not properly restricted", project: "file-service", severity: "high", timeAgo: "1 day ago", status: "open" },
-  { id: "5", title: "CSRF Token Missing", description: "Forms lack CSRF protection", project: "admin-panel", severity: "high", timeAgo: "2 days ago", status: "resolved" },
-  { id: "6", title: "Insecure Dependencies", description: "Outdated packages with known CVEs", project: "payment-service", severity: "medium", timeAgo: "3 days ago", status: "investigating" },
-];
-
 const Alerts = () => {
+  const { scans } = useWorkspaceData();
+  const navigate = useNavigate();
+  const alerts: Alert[] = (scans.data ?? []).flatMap(scan => (scan.findings ?? scan.critical_findings ?? []).map(finding => ({
+    id: finding.id, scanId: scan.id, title: finding.cwe_name || finding.cwe_id || finding.type || "Finding",
+    description: finding.description, project: scan.project_name || finding.file_path || "Project",
+    severity: finding.severity.toLowerCase() as Alert["severity"],
+    timeAgo: new Date(finding.created_at).toLocaleString(), status: "open" as const,
+  })));
   const [filter, setFilter] = useState<"all" | "critical" | "high" | "medium">("all");
 
-  const filteredAlerts = filter === "all" 
-    ? mockAlerts 
-    : mockAlerts.filter(a => a.severity === filter);
+  const filteredAlerts = filter === "all"
+    ? alerts
+    : alerts.filter(a => a.severity === filter);
 
   const getSeverityBadge = (severity: Alert["severity"]) => {
     const variants: Record<Alert["severity"], string> = {
       critical: "bg-destructive/20 text-destructive border-destructive/30",
       high: "bg-orange-500/20 text-orange-500 border-orange-500/30",
       medium: "bg-yellow-500/20 text-yellow-500 border-yellow-500/30",
+      low: "bg-blue-500/20 text-blue-500 border-blue-500/30",
     };
     return variants[severity];
   };
@@ -48,9 +51,9 @@ const Alerts = () => {
     return variants[status];
   };
 
-  const criticalCount = mockAlerts.filter(a => a.severity === "critical").length;
-  const highCount = mockAlerts.filter(a => a.severity === "high").length;
-  const mediumCount = mockAlerts.filter(a => a.severity === "medium").length;
+  const criticalCount = alerts.filter(a => a.severity === "critical").length;
+  const highCount = alerts.filter(a => a.severity === "high").length;
+  const mediumCount = alerts.filter(a => a.severity === "medium").length;
 
   return (
     <DashboardLayout>
@@ -72,7 +75,7 @@ const Alerts = () => {
               size="sm"
               onClick={() => setFilter("all")}
             >
-              All ({mockAlerts.length})
+              All ({alerts.length})
             </Button>
             <Button
               variant={filter === "critical" ? "destructive" : "outline"}
@@ -100,6 +103,9 @@ const Alerts = () => {
           </div>
         </div>
 
+        <p className="text-sm text-muted-foreground">Findings from your saved scans. Open a finding to inspect its evidence.</p>
+        {scans.error && <p role="alert">Could not load findings. Please try again.</p>}
+        {scans.isLoading && <p>Loading findings…</p>}
         {/* Alerts List */}
         <div className="glass-card overflow-hidden">
           {filteredAlerts.length === 0 ? (
@@ -111,6 +117,7 @@ const Alerts = () => {
             filteredAlerts.map((alert) => (
               <div
                 key={alert.id}
+                onClick={() => navigate(`/reports/${alert.scanId}`)}
                 className="p-4 border-b border-border/30 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer group"
               >
                 <div className="flex items-start gap-4">
