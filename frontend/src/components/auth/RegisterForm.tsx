@@ -1,3 +1,4 @@
+import { useAuthProviders } from "@/hooks/use-auth-providers";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,6 +31,7 @@ const registerSchema = z.object({
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 const RegisterForm = () => {
+  const providers = useAuthProviders();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -252,7 +254,7 @@ const RegisterForm = () => {
         </form>
       </Form>
 
-      {/* Divider */}
+      {(providers.github || providers.google) && (
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border/50" />
@@ -262,7 +264,9 @@ const RegisterForm = () => {
         </div>
       </div>
 
-      {/* GitHub */}
+      )}
+
+      {providers.github && (
       <Button
         type="button"
         variant="outline"
@@ -273,8 +277,9 @@ const RegisterForm = () => {
         <Github className="mr-2 h-5 w-5" />
         {oauthLoading === "github" ? "Redirecting..." : "Continue with GitHub"}
       </Button>
+      )}
 
-      {/* Google */}
+      {providers.google && (
       <Button
         type="button"
         variant="outline"
@@ -290,6 +295,7 @@ const RegisterForm = () => {
         </svg>
         {oauthLoading === "google" ? "Redirecting..." : "Continue with Google"}
       </Button>
+      )}
     </div>
   );
 };
