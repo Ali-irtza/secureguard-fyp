@@ -71,23 +71,6 @@ const AnimatedHero = () => {
 
       <div className="container mx-auto px-4 relative z-10">
         <div className="max-w-4xl mx-auto text-center">
-          {/* Floating Badge */}
-          <div 
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 mb-8 backdrop-blur-sm transition-all duration-700 ${
-              isLoaded ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-8"
-            }`}
-            style={{ 
-              animation: isLoaded ? "float 4s ease-in-out infinite" : undefined,
-              animationDelay: "0.5s"
-            }}
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary animate-pulse-glow-dot"></span>
-            </span>
-            <span className="text-sm font-medium text-primary">AI-Powered Security Analysis</span>
-          </div>
-
           {/* Animated Headline */}
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-foreground mb-6 leading-tight">
             {words.map((word, i) => (
