@@ -29,103 +29,7 @@ from app.services.project_files.file_service import save_scanned_sources_zip
 
 router = APIRouter()
 
-C_CPP_EXTENSIONS = {".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hxx"}
-NO_SOURCE_FILES_MESSAGE = (
-    "This ZIP does not contain any C or C++ source files. "
-    "Please upload a ZIP with .c, .cpp, .h, .hpp, .cc, .cxx, or .hxx files."
-)
-
-
-def _normalize_source_newlines(source_code: str) -> str:
-    return re.sub(r"\r+\n", "\n", source_code).replace("\r", "\n")
-
-
-def _suspicious_filename_message(filename: str, *, in_zip: bool = False) -> str:
-    location = " inside the ZIP" if in_zip else ""
-    upload_target = " and upload the ZIP again" if in_zip else " and upload it again"
-    return f"Suspicious file name found{location}: {filename}. Rename the file{upload_target}."
-
-
-def _normalize_safe_upload_path(filename: str) -> str:
-    normalized = (filename or "").replace("\\", "/").strip().lstrip("/")
-    parts = normalized.split("/")
-    if (
-        not normalized
-        or normalized.startswith("../")
-        or "/../" in normalized
-        or normalized.endswith("/..")
-        or normalized.startswith("./")
-        or "/./" in normalized
-        or normalized.endswith("/.")
-        or any(part == "" for part in parts)
-        or (len(normalized) > 1 and normalized[1] == ":")
-        or any(ord(char) < 32 for char in normalized)
-    ):
-        raise ValueError(filename)
-    return normalized
-
-
-async def _extract_upload_files(files: list[UploadFile]) -> dict[str, str]:
-    extracted: dict[str, str] = {}
-    rejected: list[str] = []
-
-    for upload in files:
-        raw_filename = (upload.filename or "").strip()
-        try:
-            filename = _normalize_safe_upload_path(raw_filename)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=_suspicious_filename_message(raw_filename or "unnamed file"),
-            )
-        content = await upload.read()
-        ext = os.path.splitext(filename)[1].lower()
-
-        if ext == ".zip":
-            try:
-                with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                    for entry in archive.infolist():
-                        if entry.is_dir():
-                            continue
-                        try:
-                            inner_name = _normalize_safe_upload_path(entry.filename)
-                        except ValueError:
-                            raise HTTPException(
-                                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                                detail=_suspicious_filename_message(entry.filename, in_zip=True),
-                            )
-                        inner_ext = os.path.splitext(inner_name)[1].lower()
-                        if inner_ext not in C_CPP_EXTENSIONS:
-                            rejected.append(inner_name)
-                            continue
-                        key = inner_name
-                        duplicate_index = 2
-                        while key in extracted:
-                            stem, suffix = os.path.splitext(inner_name)
-                            key = f"{stem}-{duplicate_index}{suffix}"
-                            duplicate_index += 1
-                        extracted[key] = _normalize_source_newlines(
-                            archive.read(entry).decode("utf-8", errors="replace")
-                        )
-            except zipfile.BadZipFile:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Invalid ZIP archive: {filename}",
-                )
-            continue
-
-        if ext not in C_CPP_EXTENSIONS:
-            rejected.append(filename)
-            continue
-        extracted[filename] = _normalize_source_newlines(content.decode("utf-8", errors="replace"))
-
-    if not extracted:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=NO_SOURCE_FILES_MESSAGE,
-        )
-
-    return extracted
+from app.services.scans.upload_service import _extract_upload_files, _normalize_safe_upload_path, _suspicious_filename_message, C_CPP_EXTENSIONS, MAX_UPLOAD_BYTES
 
 @router.get("/{team_id}/github/files", response_model=BranchFilesResponse)
 async def get_branch_files(
@@ -220,6 +124,10 @@ async def scan_uploaded_file(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=_suspicious_filename_message(body.filename or "unnamed file"),
         )
+    if os.path.splitext(filename)[1].lower() not in C_CPP_EXTENSIONS or not body.source_code.strip():
+        raise HTTPException(422, "Provide a non-empty C or C++ source file.")
+    if len(body.source_code.encode("utf-8")) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Upload exceeds the 5 MiB limit.")
     files_dict = {filename: body.source_code}
     save_scanned_sources_zip(body.project_id, current_user.id, files_dict, supabase)
     try:

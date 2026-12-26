@@ -1618,6 +1618,10 @@ const NewScan = () => {
                 </div>
               ) : scanResult ? (
                 <div className="flex-1 overflow-y-auto p-4 lg:p-6">
+                  <div role="status" className="mb-4 text-sm text-muted-foreground">
+                    {scanResult.analysis_mode === "static_and_ai" ? "Static analysis and AI review" : "Static analysis — AI review not included"}. Findings require review; no findings does not guarantee secure code.
+                    {scanResult.warnings?.map((warning) => <p key={warning}>{warning}</p>)}
+                  </div>
                   <div className="mx-auto grid max-w-7xl gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="space-y-5">
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">

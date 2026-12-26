@@ -26,6 +26,8 @@ export interface FileSummary {
 }
 
 export interface ScanResult {
+  analysis_mode?: string;
+  warnings?: string[];
   status: string;
   total_vulnerabilities: number;
   overall_risk_level: string;

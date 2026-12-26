@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     github_callback_url:    str = "http://localhost:8000/teams/github/callback"
 
     # Trained security model / LM Studio compatible endpoint
+    scanner_ai_enabled: bool = False
     security_model_base_url: str = ""
     security_model_name: str = "quen_fine_tuned"
     security_model_timeout_seconds: int = 300

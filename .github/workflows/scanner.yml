@@ -1,0 +1,29 @@
+name: Scanner reliability
+on: [push, pull_request]
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y gcc g++ cppcheck
+      - run: pip install -r backend/requirements-test.txt
+      - run: python -m compileall -q backend/app backend/scan_file.py
+      - run: python -m pytest -q backend/tests/test_scanner_reliability.py
+        env:
+          PYTHONPATH: backend
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
